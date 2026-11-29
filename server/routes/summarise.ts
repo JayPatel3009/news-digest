@@ -1,5 +1,6 @@
 import { handleSummarise, readServerApiKeys } from '../../src/server/digestApi';
-import { readJson, sendResult, type NodeResponse } from '../../src/server/functionHttp';
+import { clientKeyFromRequest, readLimitedJson, sendResult, type NodeResponse } from '../../src/server/functionHttp';
+import { INVALID_REQUEST_MESSAGE } from '../../src/utils/userFacingError';
 
 /**
  * Vercel Function for `POST /api/summarise`.
@@ -13,14 +14,11 @@ export default async function handler(request: Request, response?: NodeResponse)
     return sendResult({ status: 405, body: { message: 'Method not allowed' } }, response);
   }
 
-  let body: unknown;
-  try {
-    body = await readJson(request);
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to summarise with Gemini';
-    return sendResult({ status: 500, body: { message } }, response);
+  const parsed = await readLimitedJson(request);
+  if (!parsed.ok) {
+    return sendResult({ status: 400, body: { message: INVALID_REQUEST_MESSAGE } }, response);
   }
 
   const { geminiApiKey } = readServerApiKeys([process.env]);
-  return sendResult(await handleSummarise(body, geminiApiKey), response);
+  return sendResult(await handleSummarise(parsed.body, geminiApiKey, clientKeyFromRequest(request)), response);
 }

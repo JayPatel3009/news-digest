@@ -52,6 +52,9 @@ describe('useDigest paging', () => {
       currentPage: 1,
       pageCache: emptyPageCache(''),
       showBookmarksOnly: false,
+      windowDays: 7,
+      language: 'en',
+      country: 'any',
       topics: [
         { id: 'tech', label: 'Technology', query: 'technology', isActive: true },
         { id: 'ai', label: 'AI', query: 'artificial intelligence', isActive: false },
@@ -132,8 +135,18 @@ describe('useDigest paging', () => {
       await result.current.generate();
     });
 
-    expect(fetchArticles).toHaveBeenCalledWith(expect.objectContaining({ id: 'tech' }), 1, 5);
-    expect(fetchArticles).toHaveBeenCalledWith(expect.objectContaining({ id: 'ai' }), 1, 5);
+    expect(fetchArticles).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'tech' }),
+      1,
+      5,
+      expect.objectContaining({ windowDays: 7, language: 'en', country: 'any' }),
+    );
+    expect(fetchArticles).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'ai' }),
+      1,
+      5,
+      expect.objectContaining({ windowDays: 7 }),
+    );
     expect(useDigestStore.getState().digest?.items).toHaveLength(2);
   });
 
@@ -157,5 +170,25 @@ describe('useDigest paging', () => {
     expect(state.pageNotice).toMatch(/No more stories/i);
     expect(state.status).toBe('ready');
     expect(fetchArticles).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the briefing when the model cites an unknown article', async () => {
+    vi.mocked(summarise).mockResolvedValue({
+      executiveSummary: 'Summary',
+      items: [
+        { articleId: 'missing', relevanceScore: 99, aiReason: 'Invented' },
+        { articleId: 'tech-p1', relevanceScore: 70, aiReason: 'Because' },
+      ],
+    });
+    const { result } = renderHook(() => useDigest());
+
+    await act(async () => {
+      await result.current.generate();
+    });
+
+    const items = useDigestStore.getState().digest?.items ?? [];
+    expect(items).toHaveLength(1);
+    expect(items[0]?.article.id).toBe('tech-p1');
+    expect(useDigestStore.getState().status).toBe('ready');
   });
 });

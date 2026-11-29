@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { formatBriefingMarkdown, copyBriefingToClipboard, shareBriefing } from './exportBriefing';
+import { formatBriefingMarkdown, formatBriefingPlainText, copyBriefingToClipboard, shareBriefing } from './exportBriefing';
 import type { Digest } from '../domain/index';
 
 describe('exportBriefing', () => {
@@ -40,6 +40,14 @@ describe('exportBriefing', () => {
     expect(md).toContain('[Quantum computing milestone](https://example.com/quantum)');
     expect(md).toContain('**Source:** TechDaily | **Score:** 94%');
     expect(md).toContain('*AI Insight:* Crucial leap forward for encryption');
+  });
+
+  it('formats a plain-text email', () => {
+    const text = formatBriefingPlainText(mockDigest, 'Monday, 19 October 2026');
+    expect(text).toContain('The Daily Digest — Monday, 19 October 2026');
+    expect(text).toContain('1. Quantum computing milestone');
+    expect(text).toContain('https://example.com/quantum');
+    expect(text).not.toContain('## ');
   });
 
   it('copies briefing text to clipboard', async () => {

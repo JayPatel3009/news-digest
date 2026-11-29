@@ -27,6 +27,7 @@ let mockAudioState = {
   pause: mockPause,
   resume: mockResume,
   stop: mockStop,
+  voices: [] as { name: string; voiceURI: string }[],
 };
 
 vi.mock('../../hooks/useAudioBriefing', () => ({
@@ -73,10 +74,14 @@ describe('DigestHeader', () => {
       pause: mockPause,
       resume: mockResume,
       stop: mockStop,
+      voices: [],
     };
 
     useDigestStore.setState({
       status: 'ready',
+      audioRate: 1,
+      audioScope: 'top5',
+      audioVoiceURI: '',
       topics: [
         { id: 'tech', label: 'Technology', query: 'technology', isActive: true },
         { id: 'climate', label: 'Climate', query: 'climate', isActive: true },

@@ -1,16 +1,20 @@
 import { useDigest } from './hooks/useDigest';
 import { useDigestStore } from './store/digestStore';
 import { TopicSelector } from './components/TopicSelector/TopicSelector';
+import { BriefingControls } from './components/BriefingControls/BriefingControls';
 import { StatusBanner } from './components/StatusBanner/StatusBanner';
 import { DigestHeader } from './components/DigestHeader/DigestHeader';
 import { ExecutiveSummary } from './components/ExecutiveSummary/ExecutiveSummary';
 import { ArticleCard } from './components/ArticleCard/ArticleCard';
+import { SavedShelf } from './components/SavedShelf/SavedShelf';
 import { LayoutToggle } from './components/LayoutToggle/LayoutToggle';
 import { Pagination } from './components/Pagination/Pagination';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useNewsprintColumns } from './hooks/useNewsprintColumns';
 import type { DigestItem } from './domain/index';
+import { GEMINI_MODEL_LABEL } from './utils/geminiModel';
 import { packNewsprintColumns, storyWeight } from './utils/packNewsprintColumns';
+import { presentDigest } from './utils/presentStories';
 
 /**
  * Main application component.
@@ -18,18 +22,24 @@ import { packNewsprintColumns, storyWeight } from './utils/packNewsprintColumns'
  */
 function App() {
   const { digest, status, error, generate, openPage, pageNotice, currentPage, isLastPage } = useDigest();
-  const { bookmarks, showBookmarksOnly, setShowBookmarksOnly, layout } = useDigestStore();
+  const { bookmarks, showBookmarksOnly, setShowBookmarksOnly, layout, briefingSearch, mutedSources } = useDigestStore();
 
   const isGenerating = status === 'fetching' || status === 'summarising';
-  const hasContent = !!digest || !!pageNotice;
+  const hasContent = !!digest || !!pageNotice || (showBookmarksOnly && bookmarks.length > 0);
   const showPrompt = !hasContent && !isGenerating;
-
-  const displayedItems = showBookmarksOnly
-    ? digest?.items.filter((item) => bookmarks.some((b) => b.id === item.article.id)) ?? []
-    : digest?.items ?? [];
+  const groups = presentDigest(digest?.items ?? [], {
+    search: briefingSearch,
+    mutedSources,
+  });
 
   return (
     <div className="min-h-screen bg-[#fafaf9] selection:bg-amber-100">
+      <a
+        href="#briefing"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:bg-white focus:px-4 focus:py-2"
+      >
+        Skip to briefing
+      </a>
       <div className={layout === 'newsprint'
         ? 'w-full px-4 sm:px-6 lg:px-10 py-10 md:py-14'
         : 'max-w-4xl mx-auto px-6 py-12 md:py-20'}>
@@ -43,13 +53,18 @@ function App() {
           <p className="font-serif italic text-gray-500 text-lg md:text-xl">
             A curated briefing of the world's news, filtered by AI for your interests.
           </p>
-          <LayoutToggle />
+          <div className="no-print">
+            <LayoutToggle />
+          </div>
         </header>
 
-        <TopicSelector />
+        <div className="no-print">
+          <TopicSelector />
+          {hasContent && <BriefingControls />}
+        </div>
         <StatusBanner status={status} error={error} />
 
-        <main className="mt-8">
+        <main id="briefing" className="mt-8">
           {/* Empty State / Initial View */}
           {showPrompt && (
             <div className="py-24 text-center space-y-8 animate-fade-in">
@@ -87,42 +102,66 @@ function App() {
                   <div className="py-16 text-center space-y-3">
                     <p className="text-gray-500 font-serif italic text-lg">{pageNotice}</p>
                   </div>
-                ) : layout === 'newsprint' ? (
-                  showBookmarksOnly && displayedItems.length === 0 ? (
+                ) : showBookmarksOnly ? (
+                  bookmarks.length === 0 ? (
                     <EmptySavedStories onShowAll={() => setShowBookmarksOnly(false)} />
                   ) : (
-                    <NewsprintStories items={displayedItems} isFromCache={digest?.isFromCache} />
+                    <SavedShelf bookmarks={bookmarks} digestItems={digest?.items ?? []} search={briefingSearch} />
+                  )
+                ) : layout === 'newsprint' ? (
+                  groups.length === 0 ? (
+                    <p className="py-16 text-center text-gray-500 font-serif italic">No stories match this view.</p>
+                  ) : (
+                    <NewsprintStories groups={groups} isFromCache={digest?.isFromCache} />
                   )
                 ) : (
                   <div className="mt-16 divide-y divide-gray-100">
-                    {showBookmarksOnly && displayedItems.length === 0 ? (
-                      <EmptySavedStories onShowAll={() => setShowBookmarksOnly(false)} />
+                    {groups.length === 0 ? (
+                      <p className="py-16 text-center text-gray-500 font-serif italic">No stories match this view.</p>
                     ) : (
-                      displayedItems.map((item, index) => (
-                        <ArticleCard
-                          key={item.article.id}
-                          item={item}
-                          index={index}
-                          isFromCache={digest?.isFromCache}
-                        />
+                      groups.map((group) => (
+                        <div key={group[0].article.id}>
+                          {group.map((item, index) => (
+                            <ArticleCard
+                              key={item.article.id}
+                              item={item}
+                              index={index}
+                              isFromCache={digest?.isFromCache}
+                            />
+                          ))}
+                        </div>
                       ))
                     )}
                   </div>
                 )}
-                <Pagination
-                  page={currentPage}
-                  isLastPage={isLastPage}
-                  isLoading={isGenerating}
-                  onPage={openPage}
-                />
+                {!showBookmarksOnly && (
+                  <Pagination
+                    page={currentPage}
+                    isLastPage={isLastPage}
+                    isLoading={isGenerating}
+                    onPage={openPage}
+                  />
+                )}
               </div>
             </div>
           )}
         </main>
 
-        <footer className={`${layout === 'newsprint' ? 'mt-10 pt-8' : 'mt-32 pt-12'} border-t border-gray-200 text-center`}>
+        <footer className={`${layout === 'newsprint' ? 'mt-10 pt-8' : 'mt-32 pt-12'} border-t border-gray-200 text-center space-y-2`}>
           <p className="text-[10px] text-gray-400 font-bold uppercase tracking-[0.3em]">
-            Powered by Currents & Gemini 2.5 Flash Lite
+            Powered by{' '}
+            <a
+              href="https://currentsapi.services/"
+              className="underline"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Currents
+            </a>
+            {' '}and {GEMINI_MODEL_LABEL}
+          </p>
+          <p className="text-[10px] text-gray-400">
+            Headlines link to the publisher. AI summaries are generated from those short descriptions.
           </p>
         </footer>
       </div>
@@ -135,7 +174,8 @@ const NEWSPRINT_GRID = ['grid-cols-1', 'grid-cols-1', 'grid-cols-2', 'grid-cols-
 /**
  * Lead story across the page, then the rest packed into even newspaper columns.
  */
-function NewsprintStories({ items, isFromCache }: { items: DigestItem[]; isFromCache?: boolean }) {
+function NewsprintStories({ groups, isFromCache }: { groups: DigestItem[][]; isFromCache?: boolean }) {
+  const items = groups.flat();
   const lead = items[0];
   const rest = items.slice(1);
   const columnCount = useNewsprintColumns(rest.length);
@@ -145,7 +185,12 @@ function NewsprintStories({ items, isFromCache }: { items: DigestItem[]; isFromC
   return (
     <div>
       {lead && (
-        <ArticleCard item={lead} index={0} isFromCache={isFromCache} layout="newsprint" />
+        <ArticleCard
+          item={lead}
+          index={0}
+          isFromCache={isFromCache}
+          layout="newsprint"
+        />
       )}
       {columns.length > 0 && (
         <div className={`grid items-start ${gridClass}`}>

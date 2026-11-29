@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ArticleCard } from './ArticleCard';
 import type { DigestItem } from '../../domain/index';
+import { useDigestStore } from '../../store/digestStore';
 
 const mockAskDeepDive = vi.fn();
 
@@ -26,6 +27,8 @@ describe('ArticleCard', () => {
 
   beforeEach(() => {
     mockAskDeepDive.mockReset();
+    localStorage.clear();
+    useDigestStore.setState({ mutedSources: [] });
   });
 
   it('renders headline, source, description, and AI insight', () => {
@@ -68,6 +71,7 @@ describe('ArticleCard', () => {
 
     render(<ArticleCard item={mockItem} index={0} />);
 
+    expect(screen.getByText('Deep Dive:')).toBeInTheDocument();
     const eli5Btn = screen.getByRole('button', { name: /Explain simply/i });
     expect(eli5Btn).toBeInTheDocument();
 
@@ -90,16 +94,32 @@ describe('ArticleCard', () => {
     ).toBeNull();
   });
 
+  it('hides a publisher from the briefing', () => {
+    render(<ArticleCard item={mockItem} index={0} />);
+
+    expect(screen.queryByRole('button', { name: /More stories like/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Fewer stories like/i })).toBeNull();
+    const hide = screen.getByRole('button', { name: /Hide stories from TechDaily/i });
+    expect(hide).toHaveAttribute('title', 'Remove this publisher from the briefing');
+    expect(hide).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(hide);
+    expect(screen.getByRole('button', { name: /Hide stories from TechDaily/i })).toHaveAttribute('aria-pressed', 'true');
+    expect(useDigestStore.getState().mutedSources).toEqual(['TechDaily']);
+  });
+
   it('applies staggered animation delay when not from cache', () => {
     const { container } = render(<ArticleCard item={mockItem} index={2} isFromCache={false} />);
     const cardElement = container.firstChild as HTMLElement;
-    expect(cardElement.style.animationDelay).toBe('150ms');
+    expect(cardElement.className).toContain('digest-delay-2');
+    expect(cardElement.getAttribute('style')).toBeNull();
   });
 
   it('suppresses animation delay when restored from cache', () => {
     const { container } = render(<ArticleCard item={mockItem} index={2} isFromCache={true} />);
     const cardElement = container.firstChild as HTMLElement;
-    expect(cardElement.style.animationDelay).toBe('0ms');
+    expect(cardElement.className).not.toContain('digest-delay-');
+    expect(cardElement.getAttribute('style')).toBeNull();
   });
 
   it('places a newsprint story in a column instead of a boxed card', () => {

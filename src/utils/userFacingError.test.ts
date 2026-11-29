@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { AI_LIMIT_MESSAGE, NEWS_LIMIT_MESSAGE, isProviderLimitMessage, toUserFacingMessage } from './userFacingError';
+import {
+  AI_LIMIT_MESSAGE,
+  NEWS_LIMIT_MESSAGE,
+  NEWS_UNAVAILABLE_MESSAGE,
+  UNEXPECTED_MESSAGE,
+  isProviderLimitMessage,
+  toUserFacingMessage,
+} from './userFacingError';
 
 describe('userFacingError', () => {
   it('recognises quota and rate-limit wording', () => {
@@ -22,10 +29,9 @@ describe('userFacingError', () => {
     expect(toUserFacingMessage(new Error('RESOURCE_EXHAUSTED: quota'))).toBe(NEWS_LIMIT_MESSAGE);
   });
 
-  it('passes through unexpected error messages', () => {
-    expect(toUserFacingMessage(new Error('News request failed: missing key'))).toBe(
-      'News request failed: missing key',
-    );
-    expect(toUserFacingMessage('nope')).toBe('An unexpected error occurred while generating your digest.');
+  it('hides unexpected error text and keeps fixed sentences', () => {
+    expect(toUserFacingMessage(new Error('News request failed: missing key sk-live'))).toBe(UNEXPECTED_MESSAGE);
+    expect(toUserFacingMessage(new Error(NEWS_UNAVAILABLE_MESSAGE))).toBe(NEWS_UNAVAILABLE_MESSAGE);
+    expect(toUserFacingMessage('nope')).toBe(UNEXPECTED_MESSAGE);
   });
 });

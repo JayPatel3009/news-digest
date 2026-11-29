@@ -77,11 +77,14 @@ export function TopicSelector() {
         {isAdding ? (
           <form onSubmit={handleAddSubmit} className="inline-flex items-center gap-1.5">
             <input
+              id="custom-topic"
               type="text"
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               placeholder="e.g. Robotics, Crypto"
+              maxLength={80}
               autoFocus
+              aria-label="Custom topic"
               className="px-3 py-1 rounded-full text-xs border border-amber-300 focus:outline-none focus:ring-1 focus:ring-amber-500 bg-white text-gray-800"
             />
             <button

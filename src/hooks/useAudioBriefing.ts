@@ -1,10 +1,25 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 
+export interface SpeechVoiceOption {
+  /** Name shown in the voice menu. */
+  name: string;
+  /** Value passed back to Web Speech. */
+  voiceURI: string;
+}
+
+export interface AudioPlaybackOptions {
+  /** Playback rate. 1 is normal speed. */
+  rate?: number;
+  /** Voice URI from `speechSynthesis.getVoices()`. */
+  voiceURI?: string;
+}
+
 export interface AudioBriefingState {
   isSupported: boolean;
   isPlaying: boolean;
   isPaused: boolean;
-  play: (text: string) => void;
+  voices: SpeechVoiceOption[];
+  play: (text: string, options?: AudioPlaybackOptions) => void;
   pause: () => void;
   resume: () => void;
   stop: () => void;
@@ -19,6 +34,7 @@ export function useAudioBriefing(): AudioBriefingState {
   const isSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
   const [isPlaying, setIsPlaying] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
+  const [voices, setVoices] = useState<SpeechVoiceOption[]>([]);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
 
   // Cleanup on unmount
@@ -29,6 +45,23 @@ export function useAudioBriefing(): AudioBriefingState {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!isSupported) {
+      return;
+    }
+    const load = () => {
+      setVoices(window.speechSynthesis.getVoices().map((voice) => ({
+        name: voice.name,
+        voiceURI: voice.voiceURI,
+      })));
+    };
+    load();
+    window.speechSynthesis.onvoiceschanged = load;
+    return () => {
+      window.speechSynthesis.onvoiceschanged = null;
+    };
+  }, [isSupported]);
 
   const stop = useCallback(() => {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -55,7 +88,7 @@ export function useAudioBriefing(): AudioBriefingState {
     }
   }, []);
 
-  const play = useCallback((text: string) => {
+  const play = useCallback((text: string, options?: AudioPlaybackOptions) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
       return;
     }
@@ -63,8 +96,14 @@ export function useAudioBriefing(): AudioBriefingState {
     window.speechSynthesis.cancel();
 
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 1.0;
+    utterance.rate = options?.rate ?? 1;
     utterance.pitch = 1.0;
+    if (options?.voiceURI) {
+      const voice = window.speechSynthesis.getVoices().find((item) => item.voiceURI === options.voiceURI);
+      if (voice) {
+        utterance.voice = voice;
+      }
+    }
 
     utterance.onend = () => {
       setIsPlaying(false);
@@ -88,6 +127,7 @@ export function useAudioBriefing(): AudioBriefingState {
     isSupported,
     isPlaying,
     isPaused,
+    voices,
     play,
     pause,
     resume,

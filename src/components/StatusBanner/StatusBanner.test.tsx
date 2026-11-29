@@ -27,6 +27,17 @@ describe('StatusBanner', () => {
     expect(screen.getByText(/Please try again/i)).toBeInTheDocument();
   });
 
+  it('does not repeat a retry sentence that is already in the error', () => {
+    render(
+      <StatusBanner
+        status="error"
+        error="The news service is unavailable. Please try again."
+      />,
+    );
+    expect(screen.getByText('The news service is unavailable. Please try again.')).toBeInTheDocument();
+    expect(screen.queryByText(/Please try again\. Please try again/i)).toBeNull();
+  });
+
   it('renders a request-limit message without calling it a crash', () => {
     render(
       <StatusBanner
