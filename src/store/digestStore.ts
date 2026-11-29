@@ -1,5 +1,18 @@
 import { create } from 'zustand';
 import type { Article, Digest, Topic } from '../domain/index';
+import {
+  emptyPageCache,
+  isEmptyDigestPage,
+  readDigestCache,
+  readLayout,
+  writeDigestCache,
+  writeLayout,
+  type DigestLayout,
+  type DigestPageCache,
+} from '../utils/digestCache';
+import { EMPTY_PAGE_MESSAGE } from '../utils/userFacingError';
+
+export type { DigestLayout };
 
 const CUSTOM_TOPICS_STORAGE_KEY = 'custom_topics';
 const BOOKMARKS_STORAGE_KEY = 'saved_articles';
@@ -105,6 +118,10 @@ interface DigestState {
   error: string | null;
   bookmarks: Article[];
   showBookmarksOnly: boolean;
+  layout: DigestLayout;
+  pageCache: DigestPageCache;
+  currentPage: number;
+  pageNotice: string | null;
 
   setTopics: (topics: Topic[]) => void;
   addCustomTopic: (label: string) => boolean;
@@ -114,6 +131,8 @@ interface DigestState {
   setDigest: (digest: Digest | null) => void;
   setStatus: (status: Digest['status']) => void;
   setError: (error: string | null) => void;
+  setLayout: (layout: DigestLayout) => void;
+  applyPageCache: (cache: DigestPageCache, source: 'network' | 'cache') => void;
   reset: () => void;
 }
 
@@ -130,15 +149,66 @@ const DEFAULT_TOPICS: Topic[] = [
   { id: 'design', label: 'Design', query: 'design architecture creativity', isActive: false },
 ];
 
+function browserSession(): Storage | undefined {
+  return typeof sessionStorage === 'undefined' ? undefined : sessionStorage;
+}
+
+function browserLocal(): Storage | undefined {
+  return typeof localStorage === 'undefined' ? undefined : localStorage;
+}
+
+function viewFromCache(cache: DigestPageCache, source: 'network' | 'cache'): {
+  digest: Digest | null;
+  pageNotice: string | null;
+  status: Digest['status'];
+} {
+  const entry = cache.pages[String(cache.currentPage)];
+  if (entry && isEmptyDigestPage(entry)) {
+    return { digest: null, pageNotice: EMPTY_PAGE_MESSAGE, status: 'ready' };
+  }
+  if (entry) {
+    return {
+      digest: { ...entry, isFromCache: source === 'cache' },
+      pageNotice: null,
+      status: 'ready',
+    };
+  }
+  return { digest: null, pageNotice: null, status: 'idle' };
+}
+
+function initialPageState(): {
+  pageCache: DigestPageCache;
+  currentPage: number;
+  digest: Digest | null;
+  pageNotice: string | null;
+  status: Digest['status'];
+} {
+  const restored = readDigestCache(browserSession());
+  if (!restored) {
+    return {
+      pageCache: emptyPageCache(''),
+      currentPage: 1,
+      digest: null,
+      pageNotice: null,
+      status: 'idle',
+    };
+  }
+  return {
+    pageCache: restored,
+    currentPage: restored.currentPage,
+    ...viewFromCache(restored, 'cache'),
+  };
+}
+
 /**
  * Zustand store for managing the application's global state including topics,
  * custom user-defined topics, bookmarks, current digest, and generation status.
  */
 export const useDigestStore = create<DigestState>((set, get) => ({
   topics: [...DEFAULT_TOPICS, ...loadCustomTopics()],
-  digest: null,
-  status: 'idle',
+  ...initialPageState(),
   error: null,
+  layout: readLayout(browserLocal()),
   bookmarks: loadBookmarks(),
   showBookmarksOnly: false,
 
@@ -199,5 +269,26 @@ export const useDigestStore = create<DigestState>((set, get) => ({
   setDigest: (digest) => set({ digest }),
   setStatus: (status) => set({ status }),
   setError: (error) => set({ error }),
-  reset: () => set({ digest: null, status: 'idle', error: null, showBookmarksOnly: false }),
+  setLayout: (layout) => {
+    writeLayout(browserLocal(), layout);
+    set({ layout });
+  },
+  applyPageCache: (cache, source) => {
+    writeDigestCache(browserSession(), cache);
+    set({
+      pageCache: cache,
+      currentPage: cache.currentPage,
+      error: null,
+      ...viewFromCache(cache, source),
+    });
+  },
+  reset: () => set({
+    digest: null,
+    status: 'idle',
+    error: null,
+    showBookmarksOnly: false,
+    pageNotice: null,
+    currentPage: 1,
+    pageCache: emptyPageCache(''),
+  }),
 }));

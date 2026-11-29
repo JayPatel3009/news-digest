@@ -1,4 +1,5 @@
 import type { Digest } from '../../domain/index';
+import { isProviderLimitMessage } from '../../utils/userFacingError';
 
 interface StatusBannerProps {
   status: Digest['status'];
@@ -14,10 +15,11 @@ export function StatusBanner({ status, error }: StatusBannerProps) {
   }
 
   if (status === 'error') {
+    const isLimit = error ? isProviderLimitMessage(error) : false;
     return (
       <div className="my-4 p-4 rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm">
-        <p className="font-semibold">Generation Failed</p>
-        <p>{error || 'An unknown error occurred.'} Please try again.</p>
+        <p className="font-semibold">{isLimit ? 'Request limit reached' : 'Generation Failed'}</p>
+        <p>{error || 'An unknown error occurred.'}{isLimit ? '' : ' Please try again.'}</p>
       </div>
     );
   }

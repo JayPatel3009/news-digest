@@ -1,4 +1,5 @@
 import { handleNews, readServerApiKeys } from '../../src/server/digestApi';
+import { parseNewsPage, parseNewsPageSize } from '../../src/utils/digestCache';
 import { requestUrl, sendResult, type NodeResponse } from '../../src/server/functionHttp';
 
 /**
@@ -13,7 +14,10 @@ export default async function handler(request: Request, response?: NodeResponse)
     return sendResult({ status: 405, body: { message: 'Method not allowed' } }, response);
   }
 
-  const query = requestUrl(request).searchParams.get('query');
+  const url = requestUrl(request);
+  const query = url.searchParams.get('query');
+  const page = parseNewsPage(url.searchParams.get('page'));
+  const pageSize = parseNewsPageSize(url.searchParams.get('pageSize'));
   const { currentsApiKey } = readServerApiKeys([process.env]);
-  return sendResult(await handleNews(query, currentsApiKey), response);
+  return sendResult(await handleNews(query, currentsApiKey, page, pageSize), response);
 }

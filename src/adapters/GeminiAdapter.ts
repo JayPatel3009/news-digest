@@ -1,8 +1,19 @@
 import type { Article } from '../domain/index';
+import { AI_LIMIT_MESSAGE, isProviderLimitMessage } from '../utils/userFacingError';
 
 /**
  * Custom error thrown when Gemini returns a malformed response.
  */
+/**
+ * Custom error thrown when Gemini has spent its request quota.
+ */
+export class GeminiLimitError extends Error {
+  constructor() {
+    super(AI_LIMIT_MESSAGE);
+    this.name = 'GeminiLimitError';
+  }
+}
+
 export class GeminiParseError extends Error {
   public rawResponse?: string;
   constructor(message = 'Failed to parse Gemini response as valid JSON.', rawResponse?: string) {
@@ -45,17 +56,8 @@ export async function summarise(articles: Article[], topicLabels: string[]): Pro
 
   if (!response.ok) {
     const errorData = (await response.json().catch(() => ({}))) as { message?: string; rawResponse?: string };
-    
-    if (response.status === 422 || errorData.rawResponse) {
-      throw new GeminiParseError(errorData.message || 'Malformed AI response', errorData.rawResponse);
-    }
-    
     const message = errorData.message || response.statusText;
-    if (message.includes('busy') || message.includes('try again') || response.status === 503) {
-      throw new Error('Gemini is currently busy. Please try again in a few seconds.');
-    }
-
-    throw new Error(`Gemini API error: ${message}`);
+    throwGeminiFailure(response.status, message, errorData.rawResponse);
   }
 
   let data: unknown;
@@ -108,9 +110,29 @@ export async function askDeepDive(
 
   if (!response.ok) {
     const errorData = (await response.json().catch(() => ({}))) as { message?: string };
-    throw new Error(`Failed to generate deep dive: ${errorData.message || response.statusText}`);
+    const message = errorData.message || response.statusText;
+    if (response.status === 429 || isProviderLimitMessage(message)) {
+      throw new GeminiLimitError();
+    }
+    throw new Error(`Failed to generate deep dive: ${message}`);
   }
 
   const data = (await response.json()) as { answer?: string };
   return data.answer || 'No explanation generated.';
+}
+
+function throwGeminiFailure(status: number, message: string, rawResponse?: string): never {
+  if (status === 429 || isProviderLimitMessage(message)) {
+    throw new GeminiLimitError();
+  }
+
+  if (status === 422 || rawResponse) {
+    throw new GeminiParseError(message || 'Malformed AI response', rawResponse);
+  }
+
+  if (message.includes('busy') || message.includes('try again') || status === 503) {
+    throw new Error('Gemini is currently busy. Please try again in a few seconds.');
+  }
+
+  throw new Error(`Gemini API error: ${message}`);
 }

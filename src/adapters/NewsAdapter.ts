@@ -1,23 +1,14 @@
 import type { Article, Topic } from '../domain/index';
 import { hashUrl } from '../utils/hashUrl';
+import { NEWS_LIMIT_MESSAGE, isProviderLimitMessage } from '../utils/userFacingError';
 
 /**
  * Custom error thrown when the news provider returns a 429 rate limit.
  */
 export class RateLimitError extends Error {
   constructor() {
-    super('News rate limit exceeded. Please try again later.');
+    super(NEWS_LIMIT_MESSAGE);
     this.name = 'RateLimitError';
-  }
-}
-
-/**
- * Custom error thrown when no articles are found for a topic.
- */
-export class NoResultsError extends Error {
-  constructor(topicLabel: string) {
-    super(`No articles found for topic: ${topicLabel}`);
-    this.name = 'NoResultsError';
   }
 }
 
@@ -32,16 +23,23 @@ interface NewsApiArticle {
 }
 
 /**
- * Fetches articles from the backend API for a given topic.
- * 
+ * Fetches one page of articles from the backend API for a given topic.
+ * An empty page is an empty array so other topics can still fill the briefing.
+ *
  * @param topic - The topic to fetch articles for.
+ * @param page - 1-based page to request. Defaults to the first page.
+ * @param pageSize - How many stories to ask for from this topic.
  * @returns A promise that resolves to an array of Article objects.
  * @throws {RateLimitError} If the API rate limit is hit.
- * @throws {NoResultsError} If no articles match the query.
  * @throws {Error} For other network or API errors.
  */
-export async function fetchArticles(topic: Topic): Promise<Article[]> {
-  const url = `/api/news?query=${encodeURIComponent(topic.query)}`;
+export async function fetchArticles(topic: Topic, page = 1, pageSize = 10): Promise<Article[]> {
+  const params = new URLSearchParams({
+    query: topic.query,
+    page: String(page),
+    pageSize: String(pageSize),
+  });
+  const url = `/api/news?${params.toString()}`;
 
   const response = await fetch(url);
 
@@ -51,13 +49,17 @@ export async function fetchArticles(topic: Topic): Promise<Article[]> {
 
   if (!response.ok) {
     const errorData = (await response.json().catch(() => ({ message: 'Unknown error' }))) as { message?: string };
-    throw new Error(`News request failed: ${errorData.message || response.statusText}`);
+    const message = errorData.message || response.statusText;
+    if (isProviderLimitMessage(message)) {
+      throw new RateLimitError();
+    }
+    throw new Error(`News request failed: ${message}`);
   }
 
   const data = (await response.json()) as { articles?: NewsApiArticle[] };
 
   if (!data.articles || data.articles.length === 0) {
-    throw new NoResultsError(topic.label);
+    return [];
   }
 
   return data.articles.map((apiArticle: NewsApiArticle): Article => ({
