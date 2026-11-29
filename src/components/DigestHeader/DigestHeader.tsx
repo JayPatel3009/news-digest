@@ -12,7 +12,7 @@ export function DigestHeader() {
   const { digest, generate, status } = useDigest();
   const { activeTopics } = useTopics();
   const { isSupported, isPlaying, isPaused, play, pause, resume, stop } = useAudioBriefing();
-  const { bookmarks, showBookmarksOnly, setShowBookmarksOnly } = useDigestStore();
+  const { bookmarks, showBookmarksOnly, setShowBookmarksOnly, layout } = useDigestStore();
   const [copied, setCopied] = useState(false);
 
   const formattedDate = new Intl.DateTimeFormat('en-NZ', {
@@ -49,9 +49,13 @@ export function DigestHeader() {
     await shareBriefing(digest, formattedDate);
   };
 
+  const isNewsprint = layout === 'newsprint';
+
   return (
-    <div className="mb-8 space-y-6">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+    <div className={isNewsprint ? 'mb-6' : 'mb-8 space-y-6'}>
+      <div className={isNewsprint
+        ? 'flex flex-wrap items-center justify-center gap-x-4 gap-y-3 border-y border-gray-900 py-3'
+        : 'flex flex-col md:flex-row md:items-end justify-between gap-4'}>
         <div className="space-y-1">
           <p className="text-[11px] font-bold text-amber-600 uppercase tracking-[0.2em]">
             {formattedDate}

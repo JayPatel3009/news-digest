@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { summarise, GeminiParseError } from './GeminiAdapter';
+import { summarise, GeminiLimitError, GeminiParseError } from './GeminiAdapter';
+import { AI_LIMIT_MESSAGE } from '../utils/userFacingError';
 import type { Article } from '../domain/index';
 
 describe('GeminiAdapter', () => {
@@ -78,6 +79,18 @@ describe('GeminiAdapter', () => {
     });
 
     await expect(summarise(mockArticles, ['Technology'])).rejects.toThrow(/busy/i);
+  });
+
+  it('throws GeminiLimitError instead of a raw quota payload', async () => {
+    mockFetch.mockResolvedValue({
+      ok: false,
+      status: 429,
+      statusText: 'Too Many Requests',
+      json: async () => ({ message: 'Quota exceeded: limit: 0' }),
+    });
+
+    await expect(summarise(mockArticles, ['Technology'])).rejects.toThrow(GeminiLimitError);
+    await expect(summarise(mockArticles, ['Technology'])).rejects.toThrow(AI_LIMIT_MESSAGE);
   });
 
   it('throws Error on generic server error', async () => {

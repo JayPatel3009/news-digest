@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fetchArticles, RateLimitError, NoResultsError } from './NewsAdapter';
+import { fetchArticles, RateLimitError } from './NewsAdapter';
 import type { Topic } from '../domain/index';
 
 describe('NewsAdapter', () => {
@@ -41,8 +41,9 @@ describe('NewsAdapter', () => {
       json: async () => ({ articles: mockArticles }),
     });
 
-    const result = await fetchArticles(mockTopic);
+    const result = await fetchArticles(mockTopic, 2, 5);
 
+    expect(mockFetch).toHaveBeenCalledWith('/api/news?query=test+query&page=2&pageSize=5');
     expect(result).toHaveLength(2);
     expect(result[0].title).toBe('Article 1');
     expect(result[1].sourceName).toBe('Source 2');
@@ -58,13 +59,24 @@ describe('NewsAdapter', () => {
     await expect(fetchArticles(mockTopic)).rejects.toThrow(RateLimitError);
   });
 
-  it('throws NoResultsError when articles array is empty', async () => {
+  it('returns an empty array when a topic has no articles', async () => {
     mockFetch.mockResolvedValue({
       ok: true,
       status: 200,
       json: async () => ({ articles: [] }),
     });
 
-    await expect(fetchArticles(mockTopic)).rejects.toThrow(NoResultsError);
+    await expect(fetchArticles(mockTopic)).resolves.toEqual([]);
+  });
+
+  it('throws RateLimitError when the body describes a quota limit', async () => {
+    mockFetch.mockResolvedValue({
+      ok: false,
+      status: 403,
+      statusText: 'Forbidden',
+      json: async () => ({ message: 'You have exceeded the daily limit' }),
+    });
+
+    await expect(fetchArticles(mockTopic)).rejects.toThrow(RateLimitError);
   });
 });

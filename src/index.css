@@ -44,3 +44,20 @@ h1, h2, h3, .font-serif {
 .animate-fade-in {
   animation: fadeIn 0.5s ease-out forwards;
 }
+
+/* Newsprint stories stack flush. Columns are real stacks, so a short column ends with its last story. */
+.newsprint-story {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0.7rem 0 0.75rem;
+  border-bottom: 1px solid #d6d3d1;
+}
+
+.newsprint-lead {
+  display: block;
+  width: 100%;
+  margin: 0 0 0.75rem;
+  padding: 0 0 1rem;
+  border-bottom: 3px double #1c1917;
+}

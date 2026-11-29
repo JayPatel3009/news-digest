@@ -1,5 +1,7 @@
 import { GoogleGenerativeAI, SchemaType, type ResponseSchema } from '@google/generative-ai';
+import { parseNewsPage, parseNewsPageSize } from '../utils/digestCache';
 import { currentsSearchWindow, mapCurrentsNews, type CurrentsNewsItem } from '../utils/mapCurrentsNews';
+import { AI_LIMIT_MESSAGE, NEWS_LIMIT_MESSAGE, isProviderLimitMessage } from '../utils/userFacingError';
 
 interface CurrentsSearchResponse {
   status?: string;
@@ -93,9 +95,16 @@ export function readServerApiKeys(sources: EnvSource[]): { currentsApiKey: strin
  *
  * @param query - Search keywords. Missing values return 400.
  * @param currentsApiKey - Currents API key. Missing values return 500.
+ * @param page - 1-based Currents page. Invalid values fall back to 1.
+ * @param pageSize - Stories to request for this topic, capped at 10.
  * @returns Articles mapped for NewsAdapter, or an error body.
  */
-export async function handleNews(query: string | null, currentsApiKey: string): Promise<JsonResult> {
+export async function handleNews(
+  query: string | null,
+  currentsApiKey: string,
+  page = 1,
+  pageSize = 10,
+): Promise<JsonResult> {
   if (!query) {
     return { status: 400, body: { message: 'Missing query parameter' } };
   }
@@ -107,12 +116,14 @@ export async function handleNews(query: string | null, currentsApiKey: string): 
     };
   }
 
+  const safePage = parseNewsPage(String(page));
+  const safePageSize = parseNewsPageSize(String(pageSize));
   const { startDate, endDate } = currentsSearchWindow(new Date());
   const params = new URLSearchParams({
     keywords: query,
     language: 'en',
-    page_number: '1',
-    page_size: '10',
+    page_number: String(safePage),
+    page_size: String(safePageSize),
     start_date: startDate,
     end_date: endDate,
   });
@@ -135,14 +146,15 @@ export async function handleNews(query: string | null, currentsApiKey: string): 
       };
     }
 
-    if (apiRes.status === 429) {
-      return { status: 429, body: { message: data.message || 'Currents rate limit exceeded' } };
+    const providerMessage = data.message || '';
+    if (apiRes.status === 429 || isProviderLimitMessage(providerMessage)) {
+      return { status: 429, body: { message: NEWS_LIMIT_MESSAGE } };
     }
 
     if (!apiRes.ok || data.status === 'error') {
       return {
         status: apiRes.ok ? 502 : apiRes.status,
-        body: { message: data.message || 'Currents request failed' },
+        body: { message: providerMessage || 'Currents request failed' },
       };
     }
 
@@ -174,8 +186,7 @@ export async function handleSummarise(body: unknown, geminiApiKey: string): Prom
     const summary = await generateDigestSummary(payload.articles, payload.topicLabels, geminiApiKey);
     return { status: 200, body: summary };
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to summarise with Gemini';
-    return { status: 500, body: { message } };
+    return limitOrFailure(err, 'Failed to summarise with Gemini');
   }
 }
 
@@ -204,9 +215,16 @@ export async function handleDeepDive(body: unknown, geminiApiKey: string): Promi
     const answer = await generateDeepDive(payload.article, payload.questionType, geminiApiKey);
     return { status: 200, body: { answer } };
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to generate deep dive';
-    return { status: 500, body: { message } };
+    return limitOrFailure(err, 'Failed to generate deep dive');
   }
+}
+
+function limitOrFailure(err: unknown, fallback: string): JsonResult {
+  const message = err instanceof Error ? err.message : fallback;
+  if (isProviderLimitMessage(message)) {
+    return { status: 429, body: { message: AI_LIMIT_MESSAGE } };
+  }
+  return { status: 500, body: { message } };
 }
 
 /**

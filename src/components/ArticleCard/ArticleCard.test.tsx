@@ -101,4 +101,12 @@ describe('ArticleCard', () => {
     const cardElement = container.firstChild as HTMLElement;
     expect(cardElement.style.animationDelay).toBe('0ms');
   });
+
+  it('places a newsprint story in a column instead of a boxed card', () => {
+    const { container } = render(<ArticleCard item={mockItem} index={1} layout="newsprint" />);
+    expect(container.firstChild).toHaveClass('newsprint-story');
+
+    const { container: lead } = render(<ArticleCard item={mockItem} index={0} layout="newsprint" />);
+    expect(lead.firstChild).toHaveClass('newsprint-lead');
+  });
 });

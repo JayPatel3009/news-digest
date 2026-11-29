@@ -4,18 +4,21 @@ import { sanitizeUrl } from '../../utils/sanitizeUrl';
 import { ScoreBar } from '../ScoreBar/ScoreBar';
 import { useDeepDive } from '../../hooks/useDeepDive';
 import { useDigestStore } from '../../store/digestStore';
+import { newsprintHeadlineClass } from '../../utils/newsprintHeadline';
 
 interface ArticleCardProps {
   item: DigestItem;
   index: number;
   isFromCache?: boolean;
+  /** Classic keeps the stacked list. Newsprint turns the card into a bordered block. */
+  layout?: 'classic' | 'newsprint';
 }
 
 /**
  * Renders an individual article within the digest with AI analysis,
  * relevance score, bookmarking, and on-demand interactive deep dives.
  */
-export function ArticleCard({ item, index, isFromCache }: ArticleCardProps) {
+export function ArticleCard({ item, index, isFromCache, layout = 'classic' }: ArticleCardProps) {
   const { article, relevanceScore, aiReason } = item;
   const safeUrl = sanitizeUrl(article.url);
   const { activeQuestion, answers, isLoading, error, ask, close } = useDeepDive();
@@ -31,27 +34,41 @@ export function ArticleCard({ item, index, isFromCache }: ArticleCardProps) {
 
   // Normalize score for display (handles 0-1, 1-10, and 0-100)
   const displayScore = relevanceScore > 10 ? relevanceScore : (relevanceScore > 1 ? relevanceScore * 10 : relevanceScore * 100);
+  const isNewsprint = layout === 'newsprint';
+  const isLead = isNewsprint && index === 0;
+
+  const frameClass = isLead
+    ? `newsprint-lead group ${animationClasses}`
+    : isNewsprint
+      ? `newsprint-story group ${animationClasses}`
+      : `group py-8 border-b border-gray-100 last:border-0 transition-all ${animationClasses}`;
+
+  const headlineClass = isLead
+    ? 'text-3xl md:text-5xl font-serif font-bold text-gray-900 leading-[1.05] break-words group-hover:text-amber-700 transition-colors'
+    : isNewsprint
+      ? `${newsprintHeadlineClass(article.id)} font-serif font-bold text-gray-900 break-words group-hover:text-amber-700 transition-colors`
+      : 'text-xl md:text-2xl font-serif font-bold text-gray-900 leading-tight group-hover:text-amber-700 transition-colors';
 
   return (
-    <div 
-      className={`group py-8 border-b border-gray-100 last:border-0 transition-all ${animationClasses}`}
+    <div
+      className={frameClass}
       style={{ animationDelay: isFromCache ? '0ms' : `${delay}ms` }}
     >
-      <div className="grid grid-cols-1 md:grid-cols-[1fr_120px] gap-6 items-start">
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
+      <div className={isNewsprint ? 'block' : 'grid grid-cols-1 md:grid-cols-[1fr_120px] gap-6 items-start'}>
+        <div className={isNewsprint ? 'space-y-2' : 'space-y-4'}>
+          <div className={isNewsprint ? 'flex items-start justify-between gap-2' : 'flex items-center justify-between'}>
+            <div className={isNewsprint ? 'flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0' : 'flex items-center gap-3'}>
               <span className="text-[10px] font-bold text-amber-600 uppercase tracking-widest px-2 py-0.5 bg-amber-50 rounded-sm">
                 Score {Math.round(displayScore)}%
               </span>
-              <span className="text-[10px] font-medium text-gray-400 uppercase tracking-widest">
+              <span className={`text-[10px] font-medium text-gray-400 uppercase tracking-widest${isNewsprint ? ' break-words' : ''}`}>
                 {article.sourceName} • {relativeTime(article.publishedAt)}
               </span>
             </div>
             <button
               type="button"
               onClick={() => toggleBookmark(article)}
-              className={`text-xs px-2.5 py-1 rounded-full border transition-all cursor-pointer flex items-center gap-1 ${
+              className={`${isNewsprint ? 'shrink-0 ' : ''}text-xs px-2.5 py-1 rounded-full border transition-all cursor-pointer flex items-center gap-1 ${
                 isBookmarked
                   ? 'bg-amber-100 border-amber-300 text-amber-900 font-bold'
                   : 'bg-white border-gray-200 text-gray-500 hover:border-gray-300 hover:text-gray-700'
@@ -64,27 +81,30 @@ export function ArticleCard({ item, index, isFromCache }: ArticleCardProps) {
           </div>
 
           {safeUrl ? (
-            <a 
-              href={safeUrl} 
-              target="_blank" 
+            <a
+              href={safeUrl}
+              target="_blank"
               rel="noopener noreferrer"
               className="block"
             >
-              <h3 className="text-xl md:text-2xl font-serif font-bold text-gray-900 leading-tight group-hover:text-amber-700 transition-colors">
+              <h3 className={headlineClass}>
                 {article.title}
               </h3>
             </a>
           ) : (
-            <h3 className="text-xl md:text-2xl font-serif font-bold text-gray-900 leading-tight">
+            <h3 className={headlineClass}>
               {article.title}
             </h3>
           )}
 
-          <p className="text-sm md:text-base text-gray-600 leading-relaxed max-w-2xl">
+          <p className={isNewsprint
+            ? 'text-sm text-gray-700 leading-snug'
+            : 'text-sm md:text-base text-gray-600 leading-relaxed max-w-2xl'}
+          >
             {article.description}
           </p>
 
-          <div className="pl-4 border-l-2 border-gray-100 py-1">
+          <div className={isNewsprint ? 'border-t border-gray-200 pt-2' : 'pl-4 border-l-2 border-gray-100 py-1'}>
             <p className="text-xs md:text-sm text-gray-500 font-medium italic leading-snug">
               AI Insight: {aiReason}
             </p>
@@ -99,11 +119,7 @@ export function ArticleCard({ item, index, isFromCache }: ArticleCardProps) {
               <button
                 type="button"
                 onClick={() => ask(article, 'eli5')}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all cursor-pointer ${
-                  activeQuestion === 'eli5'
-                    ? 'bg-amber-100 border-amber-300 text-amber-900 shadow-xs'
-                    : 'bg-white border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50'
-                }`}
+                className={diveButtonClass(activeQuestion === 'eli5', isNewsprint)}
                 aria-label="Explain simply"
               >
                 💡 Explain simply
@@ -111,11 +127,7 @@ export function ArticleCard({ item, index, isFromCache }: ArticleCardProps) {
               <button
                 type="button"
                 onClick={() => ask(article, 'counter')}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all cursor-pointer ${
-                  activeQuestion === 'counter'
-                    ? 'bg-amber-100 border-amber-300 text-amber-900 shadow-xs'
-                    : 'bg-white border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50'
-                }`}
+                className={diveButtonClass(activeQuestion === 'counter', isNewsprint)}
                 aria-label="Counter arguments"
               >
                 ⚖️ Counter-arguments
@@ -123,11 +135,7 @@ export function ArticleCard({ item, index, isFromCache }: ArticleCardProps) {
               <button
                 type="button"
                 onClick={() => ask(article, 'impact')}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all cursor-pointer ${
-                  activeQuestion === 'impact'
-                    ? 'bg-amber-100 border-amber-300 text-amber-900 shadow-xs'
-                    : 'bg-white border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50'
-                }`}
+                className={diveButtonClass(activeQuestion === 'impact', isNewsprint)}
                 aria-label="Strategic impact"
               >
                 📈 Strategic impact
@@ -162,7 +170,7 @@ export function ArticleCard({ item, index, isFromCache }: ArticleCardProps) {
           </div>
         </div>
 
-        <div className="hidden md:block pt-2">
+        <div className={isNewsprint ? 'hidden' : 'hidden md:block pt-2'}>
           <ScoreBar score={relevanceScore} />
           <p className="mt-2 text-[10px] font-bold text-gray-400 uppercase tracking-tighter text-right">
             Relevance
@@ -171,4 +179,12 @@ export function ArticleCard({ item, index, isFromCache }: ArticleCardProps) {
       </div>
     </div>
   );
+}
+
+function diveButtonClass(active: boolean, compact: boolean): string {
+  const size = compact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-[11px]';
+  const tone = active
+    ? 'bg-amber-100 border-amber-300 text-amber-900 shadow-xs'
+    : 'bg-white border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-50';
+  return `${size} rounded-full font-medium border transition-all cursor-pointer ${tone}`;
 }

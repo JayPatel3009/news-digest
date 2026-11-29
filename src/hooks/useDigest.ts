@@ -1,55 +1,98 @@
-import { useEffect, useCallback } from 'react';
+import { useCallback } from 'react';
 import { useDigestStore } from '../store/digestStore';
-import { fetchArticles, RateLimitError, NoResultsError } from '../adapters/NewsAdapter';
-import { summarise, GeminiParseError } from '../adapters/GeminiAdapter';
+import { fetchArticles, RateLimitError } from '../adapters/NewsAdapter';
+import { summarise } from '../adapters/GeminiAdapter';
 import type { Article, Digest, DigestItem } from '../domain/index';
+import {
+  STORIES_PER_PAGE,
+  cacheAfterLoad,
+  cacheForTopics,
+  pageSizeForTopicCount,
+  shouldFetchPage,
+  topicSignature,
+} from '../utils/digestCache';
+import { toUserFacingMessage } from '../utils/userFacingError';
 
-const SESSION_KEY = 'last_digest';
+interface LoadRequest {
+  /** Page to open. Omit to compile page 1, or to refresh the page on screen. */
+  page?: number;
+  /** Replace a stored page instead of reusing it. */
+  force?: boolean;
+}
 
 /**
  * Hook to orchestrate the full digest generation flow:
  * Fetching headlines -> Deduplicating -> AI Summarization -> Persistence.
+ * Visited pages stay in the session cache and are shown again without another request.
  */
 export function useDigest() {
-  const { digest, status, error, setDigest, setStatus, setError, topics, reset } = useDigestStore();
+  const digest = useDigestStore((state) => state.digest);
+  const status = useDigestStore((state) => state.status);
+  const error = useDigestStore((state) => state.error);
+  const pageNotice = useDigestStore((state) => state.pageNotice);
+  const currentPage = useDigestStore((state) => state.currentPage);
+  const lastPage = useDigestStore((state) => state.pageCache.lastPage);
+  const reset = useDigestStore((state) => state.reset);
 
-  // Restore from sessionStorage on mount
-  useEffect(() => {
-    const cached = sessionStorage.getItem(SESSION_KEY);
-    if (cached) {
-      try {
-        const parsed = JSON.parse(cached) as Digest;
-        // Basic validation that it's a Digest
-        if (parsed.id && parsed.items) {
-          setDigest({ ...parsed, isFromCache: true });
-          setStatus('ready');
-        }
-      } catch (e: unknown) {
-        console.error('Failed to restore digest from session storage', e);
-        sessionStorage.removeItem(SESSION_KEY);
-      }
+  const run = useCallback(async (request?: LoadRequest) => {
+    const state = useDigestStore.getState();
+    const activeTopics = state.topics.filter((topic) => topic.isActive);
+    if (activeTopics.length === 0) {
+      return;
     }
-  }, [setDigest, setStatus]);
 
-  /**
-   * Triggers the generation of a new digest based on active topics.
-   */
-  const generate = useCallback(async () => {
-    const activeTopics = topics.filter((t) => t.isActive);
-    if (activeTopics.length === 0) return;
+    if (state.status === 'fetching' || state.status === 'summarising') {
+      return;
+    }
 
-    setError(null);
-    setStatus('fetching');
+    const key = topicSignature(activeTopics.map((topic) => topic.id));
+    const { cache: scoped, changed } = cacheForTopics(state.pageCache, key);
+    const hasBriefing = state.digest !== null || state.pageNotice !== null;
+    const force = request?.force === true || (request?.page === undefined && hasBriefing);
+    const targetPage = changed
+      ? (request?.page ?? 1)
+      : (request?.page ?? (force ? state.currentPage : 1));
+    const working = changed ? scoped : state.pageCache;
+
+    if (!changed && !shouldFetchPage(working, targetPage, force)) {
+      state.applyPageCache({ ...working, currentPage: targetPage }, 'cache');
+      return;
+    }
+
+    state.setError(null);
+    state.setStatus('fetching');
 
     try {
-      // 1. Fetch articles in parallel
-      const results = await Promise.all(activeTopics.map((topic) => fetchArticles(topic)));
-      const allArticles = results.flat();
+      const pageSize = pageSizeForTopicCount(activeTopics.length);
+      const settled = await Promise.allSettled(
+        activeTopics.map((topic) => fetchArticles(topic, targetPage, pageSize)),
+      );
 
-      // 2. Deduplicate by URL
+      const limitFailure = settled.find(
+        (result): result is PromiseRejectedResult =>
+          result.status === 'rejected' && result.reason instanceof RateLimitError,
+      );
+      if (limitFailure) {
+        throw limitFailure.reason;
+      }
+
+      const articles: Article[] = [];
+      const failures: unknown[] = [];
+      for (const result of settled) {
+        if (result.status === 'fulfilled') {
+          articles.push(...result.value);
+        } else {
+          failures.push(result.reason);
+        }
+      }
+
+      if (articles.length === 0 && failures.length > 0) {
+        throw failures[0];
+      }
+
       const seenUrls = new Set<string>();
       const dedupedArticles: Article[] = [];
-      for (const article of allArticles) {
+      for (const article of articles) {
         if (!seenUrls.has(article.url)) {
           seenUrls.add(article.url);
           dedupedArticles.push(article);
@@ -57,19 +100,20 @@ export function useDigest() {
       }
 
       if (dedupedArticles.length === 0) {
-        throw new Error('No unique articles found for the selected topics.');
+        const next = cacheAfterLoad(working, targetPage, { type: 'empty' });
+        useDigestStore.getState().applyPageCache(next, 'network');
+        return;
       }
 
-      // 3. Summarise with Gemini
-      setStatus('summarising');
-      const activeLabels = activeTopics.map((t) => t.label);
-      const summary = await summarise(dedupedArticles, activeLabels);
+      useDigestStore.getState().setStatus('summarising');
+      const summary = await summarise(
+        dedupedArticles,
+        activeTopics.map((topic) => topic.label),
+      );
 
-      // 4. Build Digest Item list (mapping AI results back to Article data)
       const digestItems: DigestItem[] = summary.items.map((item) => {
-        const article = dedupedArticles.find((a) => a.id === item.articleId);
+        const article = dedupedArticles.find((candidate) => candidate.id === item.articleId);
         if (!article) {
-          // Fallback in case Gemini returns an ID we don't recognize
           throw new Error(`AI returned unknown article ID: ${item.articleId}`);
         }
         return {
@@ -79,46 +123,48 @@ export function useDigest() {
         };
       });
 
-      // 5. Finalize Digest
+      const ranked = digestItems.sort((a, b) => b.relevanceScore - a.relevanceScore);
       const newDigest: Digest = {
-        id: typeof crypto.randomUUID === 'function' 
-          ? crypto.randomUUID() 
+        id: typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
           : Math.random().toString(36).substring(2, 11),
         createdAt: new Date().toISOString(),
-        topicIds: activeTopics.map((t) => t.id),
+        topicIds: activeTopics.map((topic) => topic.id),
         executiveSummary: summary.executiveSummary,
-        items: digestItems.sort((a, b) => b.relevanceScore - a.relevanceScore),
+        items: ranked.slice(0, STORIES_PER_PAGE),
         status: 'ready',
         isFromCache: false,
       };
 
-      setDigest(newDigest);
-      setStatus('ready');
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify(newDigest));
-
+      const next = cacheAfterLoad(working, targetPage, {
+        type: 'digest',
+        digest: newDigest,
+        fetchedCount: dedupedArticles.length,
+      });
+      useDigestStore.getState().applyPageCache(next, 'network');
     } catch (err: unknown) {
-      let message = 'An unexpected error occurred while generating your digest.';
-      
-      if (err instanceof RateLimitError) {
-        message = err.message;
-      } else if (err instanceof NoResultsError) {
-        message = err.message;
-      } else if (err instanceof GeminiParseError) {
-        message = 'The AI produced a summary we couldn\'t read. Please try again.';
-      } else if (err instanceof Error) {
-        message = err.message;
-      }
-
-      setError(message);
-      setStatus('error');
+      useDigestStore.getState().setError(toUserFacingMessage(err));
+      useDigestStore.getState().setStatus('error');
     }
-  }, [topics, setDigest, setStatus, setError]);
+  }, []);
+
+  const generate = useCallback(() => run(), [run]);
+  const openPage = useCallback((page: number) => {
+    if (page < 1) {
+      return;
+    }
+    return run({ page });
+  }, [run]);
 
   return {
     digest,
     status,
     error,
+    pageNotice,
+    currentPage,
+    isLastPage: lastPage !== null && currentPage >= lastPage,
     generate,
+    openPage,
     reset,
   };
 }

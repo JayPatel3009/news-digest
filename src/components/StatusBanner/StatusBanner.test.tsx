@@ -26,4 +26,15 @@ describe('StatusBanner', () => {
     expect(screen.getByText(/API Key invalid/i)).toBeInTheDocument();
     expect(screen.getByText(/Please try again/i)).toBeInTheDocument();
   });
+
+  it('renders a request-limit message without calling it a crash', () => {
+    render(
+      <StatusBanner
+        status="error"
+        error="News rate limit exceeded. Please try again later."
+      />,
+    );
+    expect(screen.getByText('Request limit reached')).toBeInTheDocument();
+    expect(screen.queryByText('Generation Failed')).toBeNull();
+  });
 });

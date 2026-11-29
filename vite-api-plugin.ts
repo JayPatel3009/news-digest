@@ -1,6 +1,7 @@
 import type { Plugin, Connect } from 'vite';
 import { loadEnv } from 'vite';
 import { handleDeepDive, handleNews, handleSummarise, readServerApiKeys } from './src/server/digestApi';
+import { parseNewsPage, parseNewsPageSize } from './src/utils/digestCache';
 
 // Permit local dev TLS bypass for environments with custom/corporate proxy root certificates
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
@@ -53,7 +54,12 @@ export function apiPlugin(): Plugin {
 
     // GET /api/news?query=...
     if (url.pathname === '/api/news' && req.method === 'GET') {
-      void handleNews(url.searchParams.get('query'), currentsApiKey).then(send);
+      void handleNews(
+        url.searchParams.get('query'),
+        currentsApiKey,
+        parseNewsPage(url.searchParams.get('page')),
+        parseNewsPageSize(url.searchParams.get('pageSize')),
+      ).then(send);
       return;
     }
 
