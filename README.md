@@ -38,19 +38,27 @@ This project was built in a single afternoon as a live demo for a presentation o
 
 ## ✨ Features
 
+- **Built-in topics** — Technology, AI, Finance, Science, Health, Space, Climate, Politics, Culture, and Design. Click a chip to turn it on or off. At least one topic stays selected, so the last active chip cannot be turned off
+- **Add Topic** — under **Your Focus**, click **+ Add Topic**, type a subject such as Robotics or Crypto, and press **Add**. The new chip is selected immediately. The next compile searches Currents for that label. Click the ✕ on a custom chip to remove it. Built-in topics cannot be deleted. You can keep up to 20 custom topics, each up to 80 characters, and they stay in `localStorage` after the tab closes
+- **Time window** — **Today**, **3 days**, or **7 days**. The choice applies the next time you compile, and it is remembered on this browser
+- **Language and country** — English, Spanish, French, German, Hindi, Portuguese, Japanese, or Chinese, and an optional country (United States, United Kingdom, Australia, New Zealand, Canada, India, or any country). These also apply on the next compile
 - **AI curation** — Gemini reads, ranks, and summarises every article with a 0–100 relevance score and a one-sentence explanation of why it matters today
-- **Executive briefing** — a two-to-three sentence summary of the biggest stories, written by Gemini
-- **Live headlines** — fetches the 10 most recent articles per topic from Currents, covering the last 7 days, in parallel using `Promise.all`. Each headline links out to the publisher
-- **Smart deduplication** — duplicate URLs are removed before any AI call, saving tokens and improving summary quality
-- **10 topics** — Technology, AI, Finance, Science, Health, Space, Climate, Politics, Culture, Design — plus custom topics you add yourself. At least one topic stays selected
-- **Saved stories** — bookmark articles in the browser, then filter the digest to saved stories only. Bookmarks and custom topics persist in `localStorage`
-- **Deep dives** — on each story, ask Gemini to explain it simply, give the counter-argument, or spell out the strategic impact. The answer stays on the card until you close it
-- **Audio briefing** — listen to the summary and the top five stories through the browser's Web Speech API, with pause, resume, and stop
-- **Copy and share** — copy the briefing as Markdown, or share it through the browser share sheet
-- **Refresh** — compile a new briefing for the topics you have selected
-- **Session caching** — the last generated digest is persisted to `sessionStorage` so a page refresh restores your briefing instantly without re-triggering the APIs
-- **Loading and error states** — a status banner covers fetching, summarising, and failures, and an error boundary catches a render crash
-- **Privacy-first** — no database, no user accounts, no tracking. API keys stay on the server
+- **Executive briefing** — a short summary of the biggest stories, written by Gemini
+- **Live headlines** — one Currents search per selected topic, in parallel. Each page shows up to 10 stories, and each headline links out to the publisher
+- **What changed** — after a fresh compile of page 1, stories that were not in the previous page-1 briefing are marked **New**. The comparison stays on this browser
+- **Search this briefing** — filters the stories on screen, including the saved shelf, without another news request. It matches the title, description, source, and AI insight
+- **Saved stories** — **Save** on a card keeps that story. **Saved Stories** then opens the full list stored in this browser, including stories from earlier pages and earlier briefings, not only the page you are looking at. Up to 100 bookmarks. Search filters that shelf too
+- **Hide source** — on each card, **Hide source** removes every story from that publisher. A **Show {publisher}** chip then appears with the window, language, and country controls. Click that chip to bring the publisher back. Clicking it again hides the publisher once more. At most three stories from one publisher appear on a page. The hidden list stays on this device and is not sent to the server
+- **Related coverage** — stories that share a subject stay next to each other. Each card has its own **Deep Dive**
+- **Deep dives** — **Explain simply**, **Counter-arguments**, or **Strategic impact**. The answer stays on the card until you close it
+- **Audio briefing** — **Listen to Brief** reads the summary through the browser's Web Speech API. Switch between **Top 5** and **Full page**, pick **1x**, **1.25x**, or **1.5x**, and choose a voice the browser offers. Pause, resume, and stop are on the same control
+- **Copy, share, email, and print** — **Copy Brief** puts Markdown on the clipboard, **Share** opens the browser share sheet, **Email** copies a plain-text version, and **Print** uses the browser print dialog with the controls hidden
+- **Layouts** — **Classic** is the stacked list. **Newsprint** is the wider newspaper layout. The choice is remembered
+- **Pages** — **Previous** and **Next** move through up to five pages. A page you already opened in this tab is reused from the session cache
+- **Refresh** — **Refresh Briefing** compiles again for the topics, window, language, and country you have selected
+- **Session caching** — the last generated digest is persisted to `sessionStorage`, so a page refresh restores the briefing without calling the APIs again
+- **Loading and error states** — a status banner covers fetching, summarising, and failures. A busy Gemini response says the AI is busy and is not retried in a loop. An error boundary catches a render crash
+- **Privacy-first** — no database, no user accounts, no tracking. API keys stay on the server. Bookmarks, custom topics, layout, window, language, country, hidden publishers, and audio choices stay in this browser
 - **One local process** — `npm run dev` or `npm run preview` runs the UI and the API routes together. Production uses the same handlers as Vercel functions
 
 ---
@@ -74,7 +82,7 @@ This project was built in a single afternoon as a live demo for a presentation o
 
 ### Prerequisites
 
-- **Node.js** v18 or higher — check with `node --version`
+- **Node.js** v22 or higher — check with `node --version`
 - **Currents API key** — free account at [currentsapi.services](https://currentsapi.services/en/docs/). The free tier allows 250 requests per day and can be used in a production app. Show attribution and link each story back to the publisher
 - **Gemini API key** — free at [aistudio.google.com/apikey](https://aistudio.google.com/apikey). When creating the key, select **Create a new project** to ensure the free tier quota is active. If you use an existing Google Cloud project with billing restrictions, you may receive a `limit: 0` quota error
 
@@ -102,14 +110,20 @@ Copy the example file and fill in your real keys:
 cp .env.example .env.local
 ```
 
-Open `.env.local` and replace the placeholder values:
+Open `.env.local` and set these two names:
 
 ```env
 CURRENTS_API_KEY=your_currents_api_key_here
 GEMINI_API_KEY=your_gemini_api_key_here
 ```
 
-`VITE_CURRENTS_API_KEY` is accepted and is used ahead of any old news key still in the file. The Vite server reads it. Do not reference that name from client code, or Vite can bundle the key. `NEWS_API_KEY` and `VITE_NEWS_API_KEY` are fallbacks only when no Currents name is set.
+Those are the only key names the server reads. A `VITE_` prefix is not used. `VITE_CURRENTS_API_KEY`, `VITE_GEMINI_API_KEY`, and `VITE_NEWS_API_KEY` are ignored, and `npm run dev` will not start while the two names above are missing. If an older file still has the `VITE_` prefix, drop it from the Currents and Gemini lines and delete the news line.
+
+A `VERCEL_OIDC_TOKEN` left by the Vercel CLI can stay. The app does not read it.
+
+`npm run dev` and `npm run preview` refuse to start when either key is missing. `npm run build` still runs, so a hosted build can inject the keys afterwards. On Vercel, set `CURRENTS_API_KEY` and `GEMINI_API_KEY` as project environment variables.
+
+`npm run dev` and `npm run preview` trust certificates in the operating-system store, so a corporate proxy whose root is already installed in Windows or macOS works without extra setup. Set `ALLOW_INSECURE_TLS=true` only when those checks still fail. Leave it unset everywhere else.
 
 > Never commit `.env.local` — it is already in `.gitignore`.
 
@@ -123,7 +137,7 @@ npm run dev
 
 Open [http://localhost:5173](http://localhost:5173) in your browser.
 
-Select one or more topics and click **Compile My Digest** to produce your first digest.
+Select one or more topics. To follow something that is not in the built-in list, click **+ Add Topic**, type the subject, and press **Add**. Then click **Compile My Digest**.
 
 ---
 
@@ -153,7 +167,7 @@ npm run preview
 ### Flow overview
 
 ```
-User selects topics
+User selects topics, window, language, and country
        │
        ▼
 NewsAdapter.fetchArticles()     ← one call per topic, in parallel
@@ -171,11 +185,14 @@ GeminiAdapter.summarise()       ← POST /api/summarise (Gemini on the server)
 Build Digest object             ← typed, scored, sorted by relevance
        │
        ▼
+Local view                      ← hide sources, cap three per publisher,
+       │                         ← search, mark New
+       ▼
 Render + persist to             ← sessionStorage for refresh survival
 sessionStorage
 ```
 
-Articles are ordered by **relevance score, highest first**. Currents supplies a recent pool (the last 7 days, 10 per topic). Gemini scores that pool from 0 to 100, and `useDigest` sorts the list before it renders. A newer story does not jump ahead of a more important one.
+Articles start in **relevance score** order, highest first. Currents supplies a pool for the window you picked (today, 3 days, or 7 days). Gemini scores that pool from 0 to 100. **Hide source** removes that publisher from the page without changing the stored scores. Click **Show {publisher}** above the briefing to put those stories back. A newer story does not jump ahead of a more important one.
 
 ### Key architectural decisions
 
@@ -204,7 +221,7 @@ news-digest/
 ├── .env.local              # Your real keys — never committed
 ├── vite.config.ts          # Vite config (no test config — see vitest.config.ts)
 ├── vite-api-plugin.ts      # Local server routes for Currents, Gemini summary, and deep dive
-├── vercel.json             # Vite build settings for the Vercel project
+├── vercel.json             # Vite build settings and security response headers
 ├── scripts/bundle-api.mjs  # Bundles server/routes into api/*.js during npm run build
 ├── server/routes/          # Vercel function sources for /api/news, /api/summarise, /api/deep-dive
 ├── vitest.config.ts        # Vitest config (separate from Vite in this setup)
@@ -221,32 +238,42 @@ news-digest/
     │   └── GeminiAdapter.test.ts
     │
     ├── hooks/
-    │   ├── useTopics.ts            # Topic toggle logic with last-active guard
+    │   ├── useTopics.ts            # Topic toggle, Add Topic, and last-active guard
     │   ├── useDigest.ts            # Orchestrates the full fetch → summarise flow
     │   ├── useDeepDive.ts          # On-demand ELI5, counter, and impact answers
-    │   └── useAudioBriefing.ts     # Web Speech playback of the briefing
+    │   ├── useAudioBriefing.ts     # Web Speech playback, speed, and voice
+    │   └── useNewsprintColumns.ts  # Column count for the newsprint layout
     │
     ├── store/
-    │   └── digestStore.ts          # Zustand store — topics, digest, bookmarks, status
+    │   └── digestStore.ts          # Zustand store — topics, digest, bookmarks, preferences
     │
     ├── components/
-    │   ├── TopicSelector/          # Chip multi-select UI and custom topics
-    │   ├── DigestHeader/           # Date, topic pills, audio, copy/share, refresh
+    │   ├── TopicSelector/          # Built-in chips and the + Add Topic control
+    │   ├── BriefingControls/       # Window, language, country, search, hidden sources
+    │   ├── DigestHeader/           # Date, audio, copy/share/email/print, saved shelf, refresh
+    │   ├── SavedShelf/             # Bookmarks from any page, not only the current one
     │   ├── ExecutiveSummary/       # Amber blockquote with skeleton loading state
-    │   ├── ArticleCard/            # Title link, source, time, AI reason, bookmark, deep dive
+    │   ├── ArticleCard/            # Score, New badge, source controls, bookmark, deep dive
+    │   ├── LayoutToggle/           # Classic and Newsprint
+    │   ├── Pagination/             # Previous and next, up to five pages
     │   ├── StatusBanner/           # Loading and error message display
-    │   └── ScoreBar/               # Animated relevance score bar (0–100)
+    │   └── ScoreBar/               # Relevance score bar (0–100)
     │
     ├── server/
     │   ├── digestApi.ts            # Shared Currents and Gemini handlers
-    │   └── functionHttp.ts         # Request helpers for the Vercel functions
+    │   ├── functionHttp.ts         # Request helpers for the Vercel functions
+    │   └── requestLimits.ts        # Input caps, per-IP limits, and the news cache
     │
     ├── utils/
     │   ├── hashUrl.ts              # Generates stable Article.id from URL
     │   ├── relativeTime.ts         # "2 hours ago" formatting
     │   ├── sanitizeUrl.ts          # Allows only http(s) article links
-    │   ├── exportBriefing.ts       # Markdown copy and share of the digest
-    │   └── mapCurrentsNews.ts      # Maps Currents search results to Article fields
+    │   ├── exportBriefing.ts       # Markdown, plain-text email, and share
+    │   ├── mapCurrentsNews.ts      # Maps Currents search results to Article fields
+    │   ├── presentStories.ts       # Search, source cap, local ranking, story clusters
+    │   ├── readerPreferences.ts    # Window, language, sources, audio, previous URLs
+    │   ├── geminiModel.ts          # Pinned model name and outbound timeouts
+    │   └── relevanceScore.ts       # Clamps a model score to 0–100
     │
     ├── ErrorBoundary.tsx
     ├── App.tsx
@@ -292,12 +319,35 @@ Each session was followed by a commit tagged `[gemini-cli]`. The full prompt use
 ## ⚠️ Known Limitations
 
 ### The API runs on the server, not in the browser
-`CURRENTS_API_KEY` (or `VITE_CURRENTS_API_KEY`) and `GEMINI_API_KEY` are read by the server. They are not bundled into client JavaScript when you use `npm run dev` or `npm run preview`, as long as client code does not read the `VITE_` name. On Vercel, set `CURRENTS_API_KEY` and `GEMINI_API_KEY` as project environment variables. Do not set the `VITE_` names there, or Vite can inline them into the client bundle.
+`CURRENTS_API_KEY` and `GEMINI_API_KEY` are read by the server. They are not bundled into client JavaScript. Names that start with `VITE_` are ignored, because Vite can inline any `VITE_` value that client code references.
 
 A static host that only serves `dist/` has no `/api` routes. Use `npm run preview`, or deploy to Vercel so the functions in `server/routes/` run with the UI. The live deployment is [compilednews.vercel.app](https://compilednews.vercel.app).
 
+`GET /api/health` returns `{ "status": "ok" }` when both keys are present and `{ "status": "not_configured" }` when they are not. It does not call Currents or Gemini, and it does not name the missing key.
+
+### Rate limits
+The three briefing routes are an open proxy to paid quotas. Each server instance keeps a short per-IP limit and a five-minute cache of Currents pages. That cache does not survive a new instance.
+
+On Vercel, add a firewall rate limit as well. `vercel.json` can deny or challenge traffic, but a `rate_limit` action is staged with the CLI. From the linked project:
+
+```bash
+vercel firewall rules add "Throttle digest API" \
+  --condition '{"type":"path","op":"pre","value":"/api"}' \
+  --action rate_limit \
+  --rate-limit-window 60 \
+  --rate-limit-requests 60 \
+  --rate-limit-keys ip \
+  --rate-limit-action rate_limit \
+  --yes
+vercel firewall publish
+```
+
+Start with `--rate-limit-action log` if you want to watch real traffic before returning 429s. Publish only after you have reviewed the staged rule. Do not add `Access-Control-Allow-Origin` to these routes.
+
+Each API response is a one-line JSON log with the route, status, latency, and counts. The log does not include the query, the article text, or the keys.
+
 ### Currents free tier
-The free plan allows 250 requests per day, 20 results per request, and a 7-day search window. This app asks for 10 English articles per topic inside that window. Exceeding the daily cap returns HTTP 429.
+The free plan allows 250 requests per day, 20 results per request, and a 7-day search window. This app asks for up to 10 articles per topic. **Today**, **3 days**, and **7 days** all stay inside that window. Language and country are sent with the news request. Exceeding the daily cap returns HTTP 429.
 
 Currents requires attribution and a link to the original publisher. Do not store a permanent archive of article text. Customer-facing AI summaries may need separate permission from Currents.
 
@@ -305,7 +355,16 @@ Currents requires attribution and a link to the original publisher. Do not store
 The Gemini API free tier is not uniformly available in all regions. If you receive a `limit: 0` quota error, link a billing account to your Google Cloud project — you will not be charged within free tier usage limits, but the billing link is required to unlock the quota in some regions.
 
 ### sessionStorage scope
-The digest cache is stored in `sessionStorage`, which clears when the browser tab is closed. This is intentional for demo freshness. Bookmarks and custom topics use `localStorage` and survive a closed tab. If you want the digest itself to persist across sessions, replace `sessionStorage` with `localStorage` in `useDigest.ts`.
+The digest cache is stored in `sessionStorage`, which clears when the browser tab is closed. This is intentional for demo freshness. These stay in `localStorage` and survive a closed tab:
+
+- custom topics from **+ Add Topic**
+- saved stories
+- the Classic or Newsprint layout
+- the time window, language, country, and hidden publishers
+- audio speed, voice, and Top 5 or Full page
+- the URLs from the previous page-1 briefing, used for the **New** marker
+
+Changing the window, language, or country does not reload the briefing by itself. Compile or refresh to apply them. Search, hide source, and the saved shelf change only what is on screen.
 
 ---
 

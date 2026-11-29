@@ -1,6 +1,6 @@
 import { handleNews, readServerApiKeys } from '../../src/server/digestApi';
+import { clientKeyFromRequest, requestUrl, sendResult, type NodeResponse } from '../../src/server/functionHttp';
 import { parseNewsPage, parseNewsPageSize } from '../../src/utils/digestCache';
-import { requestUrl, sendResult, type NodeResponse } from '../../src/server/functionHttp';
 
 /**
  * Vercel Function for `GET /api/news`.
@@ -15,9 +15,16 @@ export default async function handler(request: Request, response?: NodeResponse)
   }
 
   const url = requestUrl(request);
-  const query = url.searchParams.get('query');
-  const page = parseNewsPage(url.searchParams.get('page'));
-  const pageSize = parseNewsPageSize(url.searchParams.get('pageSize'));
   const { currentsApiKey } = readServerApiKeys([process.env]);
-  return sendResult(await handleNews(query, currentsApiKey, page, pageSize), response);
+  const pageValue = url.searchParams.get('page');
+  const pageSizeValue = url.searchParams.get('pageSize');
+  const windowValue = url.searchParams.get('window');
+  return sendResult(await handleNews(url.searchParams.get('query'), currentsApiKey, {
+    page: parseNewsPage(pageValue),
+    pageSize: parseNewsPageSize(pageSizeValue),
+    windowDays: windowValue === null ? undefined : Number(windowValue),
+    language: url.searchParams.get('language'),
+    country: url.searchParams.get('country'),
+    clientKey: clientKeyFromRequest(request),
+  }), response);
 }

@@ -1,10 +1,11 @@
+import { newsprintHeadlineClass } from '../../utils/newsprintHeadline';
 import type { DigestItem } from '../../domain/index';
 import { relativeTime } from '../../utils/relativeTime';
 import { sanitizeUrl } from '../../utils/sanitizeUrl';
 import { ScoreBar } from '../ScoreBar/ScoreBar';
 import { useDeepDive } from '../../hooks/useDeepDive';
 import { useDigestStore } from '../../store/digestStore';
-import { newsprintHeadlineClass } from '../../utils/newsprintHeadline';
+import { clampRelevanceScore } from '../../utils/relevanceScore';
 
 interface ArticleCardProps {
   item: DigestItem;
@@ -12,28 +13,32 @@ interface ArticleCardProps {
   isFromCache?: boolean;
   /** Classic keeps the stacked list. Newsprint turns the card into a bordered block. */
   layout?: 'classic' | 'newsprint';
+  /** Saved stories from an earlier briefing have no live score. */
+  showScore?: boolean;
 }
 
 /**
  * Renders an individual article within the digest with AI analysis,
  * relevance score, bookmarking, and on-demand interactive deep dives.
  */
-export function ArticleCard({ item, index, isFromCache, layout = 'classic' }: ArticleCardProps) {
+export function ArticleCard({
+  item,
+  index,
+  isFromCache,
+  layout = 'classic',
+  showScore = true,
+}: ArticleCardProps) {
   const { article, relevanceScore, aiReason } = item;
   const safeUrl = sanitizeUrl(article.url);
   const { activeQuestion, answers, isLoading, error, ask, close } = useDeepDive();
-  const { bookmarks, toggleBookmark } = useDigestStore();
+  const { bookmarks, toggleBookmark, newArticleUrls, toggleMutedSource, mutedSources } = useDigestStore();
   const isBookmarked = bookmarks.some((b) => b.id === article.id);
-  
-  // Staggered entrance animation delay
-  const delay = Math.min(index * 75, 450);
+  const isNew = newArticleUrls.includes(article.url);
+  const sourceMuted = sourceListed(mutedSources, article.sourceName);
 
-  const animationClasses = isFromCache 
-    ? '' 
-    : 'animate-fade-in opacity-0';
-
-  // Normalize score for display (handles 0-1, 1-10, and 0-100)
-  const displayScore = relevanceScore > 10 ? relevanceScore : (relevanceScore > 1 ? relevanceScore * 10 : relevanceScore * 100);
+  const delayClass = isFromCache ? '' : `digest-delay-${Math.min(index, 6)}`;
+  const animationClasses = isFromCache ? '' : `animate-fade-in opacity-0 ${delayClass}`;
+  const displayScore = clampRelevanceScore(relevanceScore);
   const isNewsprint = layout === 'newsprint';
   const isLead = isNewsprint && index === 0;
 
@@ -50,17 +55,21 @@ export function ArticleCard({ item, index, isFromCache, layout = 'classic' }: Ar
       : 'text-xl md:text-2xl font-serif font-bold text-gray-900 leading-tight group-hover:text-amber-700 transition-colors';
 
   return (
-    <div
-      className={frameClass}
-      style={{ animationDelay: isFromCache ? '0ms' : `${delay}ms` }}
-    >
+    <div className={frameClass}>
       <div className={isNewsprint ? 'block' : 'grid grid-cols-1 md:grid-cols-[1fr_120px] gap-6 items-start'}>
         <div className={isNewsprint ? 'space-y-2' : 'space-y-4'}>
           <div className={isNewsprint ? 'flex items-start justify-between gap-2' : 'flex items-center justify-between'}>
             <div className={isNewsprint ? 'flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0' : 'flex items-center gap-3'}>
-              <span className="text-[10px] font-bold text-amber-600 uppercase tracking-widest px-2 py-0.5 bg-amber-50 rounded-sm">
-                Score {Math.round(displayScore)}%
-              </span>
+              {showScore && (
+                <span className="text-[10px] font-bold text-amber-600 uppercase tracking-widest px-2 py-0.5 bg-amber-50 rounded-sm">
+                  Score {displayScore}%
+                </span>
+              )}
+              {isNew && (
+                <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-widest px-2 py-0.5 bg-emerald-50 rounded-sm">
+                  New
+                </span>
+              )}
               <span className={`text-[10px] font-medium text-gray-400 uppercase tracking-widest${isNewsprint ? ' break-words' : ''}`}>
                 {article.sourceName} • {relativeTime(article.publishedAt)}
               </span>
@@ -77,6 +86,18 @@ export function ArticleCard({ item, index, isFromCache, layout = 'classic' }: Ar
             >
               <span>{isBookmarked ? '★' : '☆'}</span>
               <span>{isBookmarked ? 'Saved' : 'Save'}</span>
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-1.5 no-print">
+            <button
+              type="button"
+              onClick={() => toggleMutedSource(article.sourceName)}
+              className={sourceButtonClass(sourceMuted)}
+              aria-pressed={sourceMuted}
+              aria-label={`Hide stories from ${article.sourceName}`}
+              title="Remove this publisher from the briefing"
+            >
+              Hide source
             </button>
           </div>
 
@@ -110,8 +131,7 @@ export function ArticleCard({ item, index, isFromCache, layout = 'classic' }: Ar
             </p>
           </div>
 
-          {/* Interactive AI Deep Dives */}
-          <div className="pt-2">
+          <div className="pt-2 no-print">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mr-1">
                 Deep Dive:
@@ -170,7 +190,7 @@ export function ArticleCard({ item, index, isFromCache, layout = 'classic' }: Ar
           </div>
         </div>
 
-        <div className={isNewsprint ? 'hidden' : 'hidden md:block pt-2'}>
+        <div className={isNewsprint || !showScore ? 'hidden' : 'hidden md:block pt-2'}>
           <ScoreBar score={relevanceScore} />
           <p className="mt-2 text-[10px] font-bold text-gray-400 uppercase tracking-tighter text-right">
             Relevance
@@ -179,6 +199,18 @@ export function ArticleCard({ item, index, isFromCache, layout = 'classic' }: Ar
       </div>
     </div>
   );
+}
+
+function sourceListed(list: string[], source: string): boolean {
+  const name = source.trim().toLowerCase();
+  return list.some((item) => item.toLowerCase() === name);
+}
+
+function sourceButtonClass(selected: boolean): string {
+  const tone = selected
+    ? 'bg-amber-100 border-amber-300 text-amber-900 font-bold'
+    : 'border-gray-200 text-gray-500 hover:border-red-300';
+  return `text-[10px] px-2 py-0.5 rounded-full border cursor-pointer ${tone}`;
 }
 
 function diveButtonClass(active: boolean, compact: boolean): string {

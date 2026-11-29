@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { summarise, GeminiLimitError, GeminiParseError } from './GeminiAdapter';
-import { AI_LIMIT_MESSAGE } from '../utils/userFacingError';
+import { AI_LIMIT_MESSAGE, AI_UNAVAILABLE_MESSAGE } from '../utils/userFacingError';
 import type { Article } from '../domain/index';
 
 describe('GeminiAdapter', () => {
@@ -101,6 +101,6 @@ describe('GeminiAdapter', () => {
       json: async () => ({ message: 'Server crashed' }),
     });
 
-    await expect(summarise(mockArticles, ['Technology'])).rejects.toThrow(/Gemini API error: Server crashed/);
+    await expect(summarise(mockArticles, ['Technology'])).rejects.toThrow(AI_UNAVAILABLE_MESSAGE);
   });
 });

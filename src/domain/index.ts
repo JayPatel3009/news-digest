@@ -75,3 +75,24 @@ export interface Digest {
   /** Whether this digest was restored from sessionStorage cache */
   isFromCache: boolean;
 }
+
+/**
+ * How many days of headlines to ask Currents for.
+ * The free tier cannot look back further than 7 days.
+ */
+export type SearchWindowDays = 1 | 3 | 7;
+
+/**
+ * Language sent to the news provider.
+ */
+export type BriefingLanguage = 'en' | 'es' | 'fr' | 'de' | 'hi' | 'pt' | 'ja' | 'zh';
+
+/**
+ * Optional country filter. `any` omits the country parameter.
+ */
+export type BriefingCountry = 'any' | 'us' | 'gb' | 'au' | 'nz' | 'ca' | 'in';
+
+/**
+ * How much of the briefing the audio player reads.
+ */
+export type AudioScope = 'top5' | 'full';

@@ -105,8 +105,8 @@ Articles: {JSON}"
 - Tailwind only — no inline styles
 - No tailwind.config.ts — Tailwind v4 does not use one
 - Every component colocated with its .test.tsx
-- API keys from server env in vite-api-plugin.ts (CURRENTS_API_KEY or VITE_CURRENTS_API_KEY, plus GEMINI_API_KEY).
-  Old NEWS_API_KEY names are fallbacks only. Do not reference VITE_CURRENTS_API_KEY from client code, and do not call Currents or Gemini from the browser.
+- API keys from server env (`CURRENTS_API_KEY` and `GEMINI_API_KEY` only).
+  Do not read `VITE_` key names. Do not call Currents or Gemini from the browser.
 - JSDoc on every exported function
 - Errors are typed — never throw raw strings
 - Always use `import type` for type-only imports — verbatimModuleSyntax is enabled in tsconfig.json

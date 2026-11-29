@@ -1,9 +1,10 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useDigestStore } from '../store/digestStore';
 import { fetchArticles, RateLimitError } from '../adapters/NewsAdapter';
 import { summarise } from '../adapters/GeminiAdapter';
 import type { Article, Digest, DigestItem } from '../domain/index';
 import {
+  MAX_NEWS_PAGE,
   STORIES_PER_PAGE,
   cacheAfterLoad,
   cacheForTopics,
@@ -11,6 +12,7 @@ import {
   shouldFetchPage,
   topicSignature,
 } from '../utils/digestCache';
+import { clampRelevanceScore } from '../utils/relevanceScore';
 import { toUserFacingMessage } from '../utils/userFacingError';
 
 interface LoadRequest {
@@ -33,6 +35,13 @@ export function useDigest() {
   const currentPage = useDigestStore((state) => state.currentPage);
   const lastPage = useDigestStore((state) => state.pageCache.lastPage);
   const reset = useDigestStore((state) => state.reset);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
 
   const run = useCallback(async (request?: LoadRequest) => {
     const state = useDigestStore.getState();
@@ -41,11 +50,16 @@ export function useDigest() {
       return;
     }
 
-    if (state.status === 'fetching' || state.status === 'summarising') {
-      return;
-    }
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
 
-    const key = topicSignature(activeTopics.map((topic) => topic.id));
+    const key = [
+      topicSignature(activeTopics.map((topic) => topic.id)),
+      state.windowDays,
+      state.language,
+      state.country,
+    ].join('|');
     const { cache: scoped, changed } = cacheForTopics(state.pageCache, key);
     const hasBriefing = state.digest !== null || state.pageNotice !== null;
     const force = request?.force === true || (request?.page === undefined && hasBriefing);
@@ -65,8 +79,17 @@ export function useDigest() {
     try {
       const pageSize = pageSizeForTopicCount(activeTopics.length);
       const settled = await Promise.allSettled(
-        activeTopics.map((topic) => fetchArticles(topic, targetPage, pageSize)),
+        activeTopics.map((topic) => fetchArticles(topic, targetPage, pageSize, {
+          signal: controller.signal,
+          windowDays: state.windowDays,
+          language: state.language,
+          country: state.country,
+        })),
       );
+
+      if (controller.signal.aborted) {
+        return;
+      }
 
       const limitFailure = settled.find(
         (result): result is PromiseRejectedResult =>
@@ -81,9 +104,13 @@ export function useDigest() {
       for (const result of settled) {
         if (result.status === 'fulfilled') {
           articles.push(...result.value);
-        } else {
+        } else if (!isAbortError(result.reason)) {
           failures.push(result.reason);
         }
+      }
+
+      if (controller.signal.aborted) {
+        return;
       }
 
       if (articles.length === 0 && failures.length > 0) {
@@ -109,19 +136,25 @@ export function useDigest() {
       const summary = await summarise(
         dedupedArticles,
         activeTopics.map((topic) => topic.label),
+        controller.signal,
       );
 
-      const digestItems: DigestItem[] = summary.items.map((item) => {
+      if (controller.signal.aborted) {
+        return;
+      }
+
+      const digestItems: DigestItem[] = [];
+      for (const item of summary.items) {
         const article = dedupedArticles.find((candidate) => candidate.id === item.articleId);
         if (!article) {
-          throw new Error(`AI returned unknown article ID: ${item.articleId}`);
+          continue;
         }
-        return {
+        digestItems.push({
           article,
-          relevanceScore: item.relevanceScore,
+          relevanceScore: clampRelevanceScore(item.relevanceScore),
           aiReason: item.aiReason,
-        };
-      });
+        });
+      }
 
       const ranked = digestItems.sort((a, b) => b.relevanceScore - a.relevanceScore);
       const newDigest: Digest = {
@@ -143,6 +176,9 @@ export function useDigest() {
       });
       useDigestStore.getState().applyPageCache(next, 'network');
     } catch (err: unknown) {
+      if (controller.signal.aborted || isAbortError(err)) {
+        return;
+      }
       useDigestStore.getState().setError(toUserFacingMessage(err));
       useDigestStore.getState().setStatus('error');
     }
@@ -162,9 +198,13 @@ export function useDigest() {
     error,
     pageNotice,
     currentPage,
-    isLastPage: lastPage !== null && currentPage >= lastPage,
+    isLastPage: (lastPage !== null && currentPage >= lastPage) || currentPage >= MAX_NEWS_PAGE,
     generate,
     openPage,
     reset,
   };
+}
+
+function isAbortError(err: unknown): boolean {
+  return err instanceof Error && err.name === 'AbortError';
 }

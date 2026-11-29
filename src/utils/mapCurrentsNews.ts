@@ -1,3 +1,4 @@
+import type { SearchWindowDays } from '../domain/index';
 import { sanitizeUrl } from './sanitizeUrl';
 
 /**
@@ -33,7 +34,7 @@ export interface MappedNewsArticle {
   publishedAt: string;
 }
 
-const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Converts a Date to RFC 3339 with second precision.
@@ -91,14 +92,16 @@ export function toIsoPublishedAt(published: string | null | undefined): string |
 }
 
 /**
- * Builds the Currents free-tier search window: the last 7 days.
+ * Builds the Currents search window ending at `now`.
+ * The free tier cannot look back more than 7 days.
  *
  * @param now - Clock time the window ends at.
+ * @param days - How many days to include. Defaults to 7.
  * @returns `start_date` and `end_date` in RFC 3339.
  */
-export function currentsSearchWindow(now: Date): { startDate: string; endDate: string } {
+export function currentsSearchWindow(now: Date, days: SearchWindowDays = 7): { startDate: string; endDate: string } {
   const end = new Date(now.getTime());
-  const start = new Date(end.getTime() - SEVEN_DAYS_MS);
+  const start = new Date(end.getTime() - days * DAY_MS);
   return {
     startDate: toRfc3339Seconds(start),
     endDate: toRfc3339Seconds(end),

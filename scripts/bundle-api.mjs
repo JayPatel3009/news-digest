@@ -1,7 +1,7 @@
 import { build } from 'esbuild';
 import { rm } from 'node:fs/promises';
 
-const routes = ['news', 'summarise', 'deep-dive'];
+const routes = ['news', 'summarise', 'deep-dive', 'health'];
 
 await rm('api', { recursive: true, force: true });
 

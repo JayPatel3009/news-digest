@@ -37,6 +37,12 @@ describe('currentsSearchWindow', () => {
       endDate: '2026-11-26T01:22:33Z',
     });
   });
+
+  it('shortens the window when the reader asks for today or three days', () => {
+    const now = new Date('2026-11-26T01:22:33.456Z');
+    expect(currentsSearchWindow(now, 1).startDate).toBe('2026-11-25T01:22:33Z');
+    expect(currentsSearchWindow(now, 3).startDate).toBe('2026-11-23T01:22:33Z');
+  });
 });
 
 describe('sourceNameFromUrl', () => {

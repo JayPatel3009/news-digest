@@ -45,6 +45,44 @@ h1, h2, h3, .font-serif {
   animation: fadeIn 0.5s ease-out forwards;
 }
 
+.digest-delay-0 { animation-delay: 0ms; }
+.digest-delay-1 { animation-delay: 75ms; }
+.digest-delay-2 { animation-delay: 150ms; }
+.digest-delay-3 { animation-delay: 225ms; }
+.digest-delay-4 { animation-delay: 300ms; }
+.digest-delay-5 { animation-delay: 375ms; }
+.digest-delay-6 { animation-delay: 450ms; }
+
+:focus-visible {
+  outline: 2px solid #d97706;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .animate-ping,
+  .animate-spin {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: white;
+  }
+
+  a {
+    color: black;
+    text-decoration: underline;
+  }
+}
+
 /* Newsprint stories stack flush. Columns are real stacks, so a short column ends with its last story. */
 .newsprint-story {
   display: block;

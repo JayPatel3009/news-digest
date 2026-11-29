@@ -25,3 +25,6 @@ dist-ssr
 *.sw?
 .env*
 !.env.example
+
+# Generated Vercel functions. npm run build writes these from server/routes.
+api/*.js

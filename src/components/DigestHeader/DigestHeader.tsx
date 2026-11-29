@@ -2,7 +2,7 @@ import { useDigest } from '../../hooks/useDigest';
 import { useTopics } from '../../hooks/useTopics';
 import { useAudioBriefing } from '../../hooks/useAudioBriefing';
 import { useDigestStore } from '../../store/digestStore';
-import { copyBriefingToClipboard, shareBriefing } from '../../utils/exportBriefing';
+import { copyBriefingPlainText, copyBriefingToClipboard, shareBriefing } from '../../utils/exportBriefing';
 import { useState } from 'react';
 
 /**
@@ -11,9 +11,20 @@ import { useState } from 'react';
 export function DigestHeader() {
   const { digest, generate, status } = useDigest();
   const { activeTopics } = useTopics();
-  const { isSupported, isPlaying, isPaused, play, pause, resume, stop } = useAudioBriefing();
-  const { bookmarks, showBookmarksOnly, setShowBookmarksOnly, layout } = useDigestStore();
-  const [copied, setCopied] = useState(false);
+  const { isSupported, isPlaying, isPaused, voices, play, pause, resume, stop } = useAudioBriefing();
+  const {
+    bookmarks,
+    showBookmarksOnly,
+    setShowBookmarksOnly,
+    layout,
+    audioRate,
+    audioVoiceURI,
+    audioScope,
+    setAudioRate,
+    setAudioVoice,
+    setAudioScope,
+  } = useDigestStore();
+  const [copied, setCopied] = useState<'markdown' | 'plain' | null>(null);
 
   const formattedDate = new Intl.DateTimeFormat('en-NZ', {
     weekday: 'long',
@@ -26,21 +37,30 @@ export function DigestHeader() {
 
   const handlePlayAudio = () => {
     if (!digest) return;
-    const topItems = digest.items.slice(0, 5);
+    const topItems = audioScope === 'full' ? digest.items : digest.items.slice(0, 5);
     const headlinesText = topItems
       .map((item, idx) => `Story ${idx + 1}: ${item.article.title}. ${item.aiReason}`)
       .join('. ');
 
     const script = `Here is your daily news briefing for ${formattedDate}. Summary: ${digest.executiveSummary}. In top stories: ${headlinesText}. That concludes your briefing.`;
-    play(script);
+    play(script, { rate: audioRate, voiceURI: audioVoiceURI });
   };
 
   const handleCopy = async () => {
     if (!digest) return;
     const success = await copyBriefingToClipboard(digest, formattedDate);
     if (success) {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      setCopied('markdown');
+      setTimeout(() => setCopied(null), 2500);
+    }
+  };
+
+  const handleEmail = async () => {
+    if (!digest) return;
+    const success = await copyBriefingPlainText(digest, formattedDate);
+    if (success) {
+      setCopied('plain');
+      setTimeout(() => setCopied(null), 2500);
     }
   };
 
@@ -72,7 +92,7 @@ export function DigestHeader() {
           </div>
         </div>
 
-        <div className="flex items-center flex-wrap gap-3">
+        <div className="flex items-center flex-wrap gap-3 no-print">
           {/* Saved Stories Filter Toggle */}
           {bookmarks.length > 0 && (
             <button
@@ -98,7 +118,7 @@ export function DigestHeader() {
                 className="text-[11px] font-bold text-gray-700 hover:text-amber-700 px-2 py-1 transition-colors cursor-pointer"
                 title="Copy formatted briefing to clipboard"
               >
-                {copied ? '✓ Copied!' : '📋 Copy Brief'}
+                {copied === 'markdown' ? '✓ Copied!' : 'Copy Brief'}
               </button>
               <span className="text-gray-200">|</span>
               <button
@@ -107,7 +127,24 @@ export function DigestHeader() {
                 className="text-[11px] font-bold text-gray-700 hover:text-amber-700 px-2 py-1 transition-colors cursor-pointer"
                 title="Share briefing"
               >
-                📤 Share
+                Share
+              </button>
+              <span className="text-gray-200">|</span>
+              <button
+                type="button"
+                onClick={handleEmail}
+                className="text-[11px] font-bold text-gray-700 hover:text-amber-700 px-2 py-1 transition-colors cursor-pointer"
+                title="Copy a plain-text email"
+              >
+                {copied === 'plain' ? '✓ Email copied' : 'Email'}
+              </button>
+              <span className="text-gray-200">|</span>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="text-[11px] font-bold text-gray-700 hover:text-amber-700 px-2 py-1 transition-colors cursor-pointer"
+              >
+                Print
               </button>
             </div>
           )}
@@ -127,6 +164,38 @@ export function DigestHeader() {
                   <span>Listen to Brief</span>
                 </button>
               )}
+              {voices.length > 0 && (
+                <label className="sr-only" htmlFor="briefing-voice">Voice</label>
+              )}
+              {voices.length > 0 && (
+                <select
+                  id="briefing-voice"
+                  value={audioVoiceURI}
+                  onChange={(event) => setAudioVoice(event.target.value)}
+                  className="text-[11px] bg-transparent max-w-28"
+                  aria-label="Briefing voice"
+                >
+                  <option value="">Default voice</option>
+                  {voices.map((voice) => (
+                    <option key={voice.voiceURI} value={voice.voiceURI}>{voice.name}</option>
+                  ))}
+                </select>
+              )}
+              <button
+                type="button"
+                onClick={() => setAudioScope(audioScope === 'top5' ? 'full' : 'top5')}
+                className="text-[11px] font-bold text-gray-500 cursor-pointer"
+                aria-pressed={audioScope === 'top5'}
+              >
+                {audioScope === 'top5' ? 'Top 5' : 'Full page'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAudioRate(audioRate === 1 ? 1.25 : audioRate === 1.25 ? 1.5 : 1)}
+                className="text-[11px] font-bold text-gray-500 cursor-pointer"
+              >
+                {audioRate}x
+              </button>
 
               {isPlaying && (
                 <div className="flex items-center gap-2">

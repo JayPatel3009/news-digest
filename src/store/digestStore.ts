@@ -1,6 +1,7 @@
 import { create } from 'zustand';
-import type { Article, Digest, Topic } from '../domain/index';
+import type { Article, AudioScope, BriefingCountry, BriefingLanguage, Digest, SearchWindowDays, Topic } from '../domain/index';
 import {
+  clearDigestCache,
   emptyPageCache,
   isEmptyDigestPage,
   readDigestCache,
@@ -11,6 +12,16 @@ import {
   type DigestPageCache,
 } from '../utils/digestCache';
 import { EMPTY_PAGE_MESSAGE } from '../utils/userFacingError';
+import {
+  MAX_BOOKMARKS,
+  MAX_CUSTOM_TOPICS,
+  cleanTopicLabel,
+  readPreferences,
+  rememberBriefingUrls,
+  toggleNamedSource,
+  writePreferences,
+  type ReaderPreferences,
+} from '../utils/readerPreferences';
 
 export type { DigestLayout };
 
@@ -122,6 +133,15 @@ interface DigestState {
   pageCache: DigestPageCache;
   currentPage: number;
   pageNotice: string | null;
+  windowDays: SearchWindowDays;
+  language: BriefingLanguage;
+  country: BriefingCountry;
+  mutedSources: string[];
+  newArticleUrls: string[];
+  briefingSearch: string;
+  audioRate: number;
+  audioVoiceURI: string;
+  audioScope: AudioScope;
 
   setTopics: (topics: Topic[]) => void;
   addCustomTopic: (label: string) => boolean;
@@ -133,6 +153,14 @@ interface DigestState {
   setError: (error: string | null) => void;
   setLayout: (layout: DigestLayout) => void;
   applyPageCache: (cache: DigestPageCache, source: 'network' | 'cache') => void;
+  setWindowDays: (windowDays: SearchWindowDays) => void;
+  setLanguage: (language: BriefingLanguage) => void;
+  setCountry: (country: BriefingCountry) => void;
+  setBriefingSearch: (briefingSearch: string) => void;
+  toggleMutedSource: (source: string) => void;
+  setAudioRate: (audioRate: number) => void;
+  setAudioVoice: (audioVoiceURI: string) => void;
+  setAudioScope: (audioScope: AudioScope) => void;
   reset: () => void;
 }
 
@@ -204,13 +232,33 @@ function initialPageState(): {
  * Zustand store for managing the application's global state including topics,
  * custom user-defined topics, bookmarks, current digest, and generation status.
  */
-export const useDigestStore = create<DigestState>((set, get) => ({
+export const useDigestStore = create<DigestState>((set, get) => {
+  const preferences = readPreferences(browserLocal());
+  const savePreferences = (partial: Partial<ReaderPreferences>) => {
+    const current = get();
+    const next: ReaderPreferences = {
+      windowDays: current.windowDays,
+      language: current.language,
+      country: current.country,
+      mutedSources: current.mutedSources,
+      audioRate: current.audioRate,
+      audioVoiceURI: current.audioVoiceURI,
+      audioScope: current.audioScope,
+      ...partial,
+    };
+    writePreferences(browserLocal(), next);
+    set(partial);
+  };
+  return {
   topics: [...DEFAULT_TOPICS, ...loadCustomTopics()],
   ...initialPageState(),
   error: null,
   layout: readLayout(browserLocal()),
   bookmarks: loadBookmarks(),
   showBookmarksOnly: false,
+  ...preferences,
+  newArticleUrls: [],
+  briefingSearch: '',
 
   setTopics: (topics) => {
     saveCustomTopics(topics);
@@ -218,10 +266,13 @@ export const useDigestStore = create<DigestState>((set, get) => ({
   },
 
   addCustomTopic: (label: string): boolean => {
-    const trimmed = label.trim();
+    const trimmed = cleanTopicLabel(label);
     if (!trimmed) return false;
 
     const currentTopics = get().topics;
+    if (currentTopics.filter((topic) => topic.isCustom).length >= MAX_CUSTOM_TOPICS) {
+      return false;
+    }
     const exists = currentTopics.some(
       (t) => t.label.toLowerCase() === trimmed.toLowerCase()
     );
@@ -260,7 +311,7 @@ export const useDigestStore = create<DigestState>((set, get) => ({
     const exists = current.some((a) => a.id === article.id);
     const next = exists
       ? current.filter((a) => a.id !== article.id)
-      : [...current, article];
+      : [...current, article].slice(-MAX_BOOKMARKS);
     saveBookmarks(next);
     set({ bookmarks: next });
   },
@@ -275,20 +326,45 @@ export const useDigestStore = create<DigestState>((set, get) => ({
   },
   applyPageCache: (cache, source) => {
     writeDigestCache(browserSession(), cache);
+    let newArticleUrls = get().newArticleUrls;
+    if (source === 'network' && cache.currentPage === 1) {
+      const entry = cache.pages[String(cache.currentPage)];
+      if (entry && !isEmptyDigestPage(entry)) {
+        newArticleUrls = rememberBriefingUrls(
+          entry.items.map((item) => item.article.url),
+          browserLocal(),
+        );
+      }
+    }
     set({
       pageCache: cache,
       currentPage: cache.currentPage,
       error: null,
+      newArticleUrls,
       ...viewFromCache(cache, source),
     });
   },
-  reset: () => set({
-    digest: null,
-    status: 'idle',
-    error: null,
-    showBookmarksOnly: false,
-    pageNotice: null,
-    currentPage: 1,
-    pageCache: emptyPageCache(''),
-  }),
-}));
+  setWindowDays: (windowDays) => savePreferences({ windowDays }),
+  setLanguage: (language) => savePreferences({ language }),
+  setCountry: (country) => savePreferences({ country }),
+  setBriefingSearch: (briefingSearch) => set({ briefingSearch }),
+  toggleMutedSource: (source) => {
+    savePreferences({ mutedSources: toggleNamedSource(get().mutedSources, source) });
+  },
+  setAudioRate: (audioRate) => savePreferences({ audioRate }),
+  setAudioVoice: (audioVoiceURI) => savePreferences({ audioVoiceURI }),
+  setAudioScope: (audioScope) => savePreferences({ audioScope }),
+  reset: () => {
+    clearDigestCache(browserSession());
+    set({
+      digest: null,
+      status: 'idle',
+      error: null,
+      showBookmarksOnly: false,
+      pageNotice: null,
+      currentPage: 1,
+      pageCache: emptyPageCache(''),
+      newArticleUrls: [],
+    });
+  },
+};});

@@ -7,6 +7,21 @@ interface StatusBannerProps {
 }
 
 /**
+ * Adds a retry sentence only when the message does not already ask for one.
+ *
+ * @param error - Banner copy from the digest flow.
+ * @param isLimit - True when the copy is a quota message.
+ * @returns The sentence shown under the heading.
+ */
+function withRetry(error: string | null, isLimit: boolean): string {
+  const message = error || 'An unknown error occurred.';
+  if (isLimit || /please try again/i.test(message)) {
+    return message;
+  }
+  return `${message} Please try again.`;
+}
+
+/**
  * Displays current generation status or error messages to the user.
  */
 export function StatusBanner({ status, error }: StatusBannerProps) {
@@ -19,7 +34,7 @@ export function StatusBanner({ status, error }: StatusBannerProps) {
     return (
       <div className="my-4 p-4 rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm">
         <p className="font-semibold">{isLimit ? 'Request limit reached' : 'Generation Failed'}</p>
-        <p>{error || 'An unknown error occurred.'}{isLimit ? '' : ' Please try again.'}</p>
+        <p>{withRetry(error, isLimit)}</p>
       </div>
     );
   }

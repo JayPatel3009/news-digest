@@ -1,5 +1,5 @@
 import type { Article } from '../domain/index';
-import { AI_LIMIT_MESSAGE, isProviderLimitMessage } from '../utils/userFacingError';
+import { AI_BUSY_MESSAGE, AI_LIMIT_MESSAGE, AI_UNAVAILABLE_MESSAGE, isProviderLimitMessage } from '../utils/userFacingError';
 
 /**
  * Custom error thrown when Gemini returns a malformed response.
@@ -41,17 +41,23 @@ export type DeepDiveQuestionType = 'eli5' | 'counter' | 'impact';
  * 
  * @param articles - The articles to analyze.
  * @param topicLabels - The labels of the active topics.
+ * @param signal - Cancels the request when a newer compile starts.
  * @returns A promise that resolves to the generated digest summary.
  * @throws {GeminiParseError} If the AI response cannot be parsed or is missing fields.
  * @throws {Error} If the server API returns an error status.
  */
-export async function summarise(articles: Article[], topicLabels: string[]): Promise<DigestSummary> {
+export async function summarise(
+  articles: Article[],
+  topicLabels: string[],
+  signal?: AbortSignal,
+): Promise<DigestSummary> {
   const response = await fetch('/api/summarise', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({ articles, topicLabels }),
+    signal,
   });
 
   if (!response.ok) {
@@ -131,8 +137,8 @@ function throwGeminiFailure(status: number, message: string, rawResponse?: strin
   }
 
   if (message.includes('busy') || message.includes('try again') || status === 503) {
-    throw new Error('Gemini is currently busy. Please try again in a few seconds.');
+    throw new Error(AI_BUSY_MESSAGE);
   }
 
-  throw new Error(`Gemini API error: ${message}`);
+  throw new Error(AI_UNAVAILABLE_MESSAGE);
 }

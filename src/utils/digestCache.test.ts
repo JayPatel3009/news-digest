@@ -52,6 +52,7 @@ describe('digestCache', () => {
     expect(parseNewsPage('0')).toBe(1);
     expect(parseNewsPage('2.5')).toBe(1);
     expect(parseNewsPage('3')).toBe(3);
+    expect(parseNewsPage('99')).toBe(5);
     expect(parseNewsPageSize(null)).toBe(10);
     expect(parseNewsPageSize('20')).toBe(10);
     expect(parseNewsPageSize('5')).toBe(5);

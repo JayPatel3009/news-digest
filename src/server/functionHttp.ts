@@ -1,4 +1,5 @@
 import { jsonResponse, type JsonResult } from './digestApi';
+import { MAX_BODY_BYTES } from './requestLimits';
 
 /**
  * Node-style response object used by some Vercel Function adapters.
@@ -24,14 +25,52 @@ export function requestUrl(request: { url?: string }): URL {
 }
 
 /**
- * Reads a JSON body from a Web Request or a Node request stream.
+ * A JSON body that was small enough to parse, or a rejection status.
+ */
+export type ReadBodyResult =
+  | { ok: true; body: unknown }
+  | { ok: false; status: 400 };
+
+/**
+ * Reads a JSON body and rejects payloads over the digest size cap.
+ * Invalid JSON is a 400, not a server failure.
  *
  * @param request - Incoming request.
- * @returns The parsed JSON value.
+ * @returns The parsed value, or a 400 result.
  */
-export async function readJson(request: Request): Promise<unknown> {
-  if (typeof request.json === 'function') {
-    return request.json();
+export async function readLimitedJson(request: Request): Promise<ReadBodyResult> {
+  try {
+    const text = await readBodyText(request);
+    if (text.length > MAX_BODY_BYTES) {
+      return { ok: false, status: 400 };
+    }
+    return { ok: true, body: JSON.parse(text) as unknown };
+  } catch {
+    return { ok: false, status: 400 };
+  }
+}
+
+/**
+ * Uses the first forwarded address as the rate-limit key.
+ *
+ * @param request - Incoming request.
+ * @returns A short client key. This is not an identity.
+ */
+export function clientKeyFromRequest(request: { headers?: { get?: (name: string) => string | null } }): string {
+  const forwarded = request.headers?.get?.('x-forwarded-for');
+  if (typeof forwarded === 'string' && forwarded.trim()) {
+    return forwarded.split(',')[0]?.trim().slice(0, 80) || 'unknown';
+  }
+  const realIp = request.headers?.get?.('x-real-ip');
+  if (typeof realIp === 'string' && realIp.trim()) {
+    return realIp.trim().slice(0, 80);
+  }
+  return 'unknown';
+}
+
+async function readBodyText(request: Request): Promise<string> {
+  if (typeof request.text === 'function') {
+    return request.text();
   }
 
   const decoder = new TextDecoder();
@@ -39,8 +78,11 @@ export async function readJson(request: Request): Promise<unknown> {
   const stream = request as unknown as AsyncIterable<Uint8Array | string>;
   for await (const chunk of stream) {
     text += typeof chunk === 'string' ? chunk : decoder.decode(chunk, { stream: true });
+    if (text.length > MAX_BODY_BYTES) {
+      return text;
+    }
   }
-  return JSON.parse(text);
+  return text;
 }
 
 /**

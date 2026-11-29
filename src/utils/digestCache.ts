@@ -3,6 +3,9 @@ import type { Digest } from '../domain/index';
 /** Stories shown on one briefing page. */
 export const STORIES_PER_PAGE = 10;
 
+/** Deepest page the news route will request. Later pages would only burn quota. */
+export const MAX_NEWS_PAGE = 5;
+
 /** sessionStorage key for the last briefing. Kept so an older tab still restores. */
 export const DIGEST_SESSION_KEY = 'last_digest';
 
@@ -69,12 +72,13 @@ export function pageSizeForTopicCount(topicCount: number): number {
 
 /**
  * Reads a 1-based page index. Missing and invalid values fall back to 1.
+ * Pages above {@link MAX_NEWS_PAGE} clamp to that cap.
  *
  * @param value - Raw `page` query parameter.
- * @returns A page number of at least 1.
+ * @returns A page number from 1 to {@link MAX_NEWS_PAGE}.
  */
 export function parseNewsPage(value: string | null): number {
-  return parseBoundedInt(value, 1);
+  return Math.min(parseBoundedInt(value, 1), MAX_NEWS_PAGE);
 }
 
 /**
@@ -244,6 +248,22 @@ export function writeDigestCache(
     storage.setItem(DIGEST_SESSION_KEY, JSON.stringify(cache));
   } catch {
     // Private mode or a full quota should not break the briefing on screen.
+  }
+}
+
+/**
+ * Removes the briefing cache so a later refresh does not restore it.
+ *
+ * @param storage - Browser session storage, when it exists.
+ */
+export function clearDigestCache(storage: Pick<Storage, 'removeItem'> | undefined): void {
+  if (!storage) {
+    return;
+  }
+  try {
+    storage.removeItem(DIGEST_SESSION_KEY);
+  } catch {
+    // Ignore storage failures. The in-memory briefing is still cleared.
   }
 }
 
