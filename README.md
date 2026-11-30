@@ -156,7 +156,7 @@ npm run build
 npm run preview
 ```
 
-`npm run preview` serves the built app and the same `/api` routes, so keys stay on the server. Uploading the `dist/` folder to a static host by itself will not serve those routes. The production app is deployed on Vercel, which runs the UI and the API functions together.
+`npm run preview` serves the built app and the same `/api` routes, so keys stay on the server. Uploading the `dist/` folder to a static host by itself will not serve those routes. The production app is deployed on Vercel, which runs the UI and the API functions together. `npm run build` writes `api/news.js`, `api/summarise.js`, `api/deep-dive.js`, and `api/health.js`, and those files are committed so Vercel can route `/api`. On Vercel, set `CURRENTS_API_KEY` and `GEMINI_API_KEY`. Names that start with `VITE_` are ignored.
 
 > See [Known Limitations](#-known-limitations) before deploying.
 
@@ -222,7 +222,7 @@ news-digest/
 ├── vite.config.ts          # Vite config (no test config — see vitest.config.ts)
 ├── vite-api-plugin.ts      # Local server routes for Currents, Gemini summary, and deep dive
 ├── vercel.json             # Vite build settings and security response headers
-├── scripts/bundle-api.mjs  # Bundles server/routes into api/*.js during npm run build
+├── scripts/bundle-api.mjs  # Bundles server/routes into api/*.js, which are committed for Vercel
 ├── server/routes/          # Vercel function sources for /api/news, /api/summarise, /api/deep-dive
 ├── vitest.config.ts        # Vitest config (separate from Vite in this setup)
 ├── tsconfig.json
@@ -321,7 +321,7 @@ Each session was followed by a commit tagged `[gemini-cli]`. The full prompt use
 ### The API runs on the server, not in the browser
 `CURRENTS_API_KEY` and `GEMINI_API_KEY` are read by the server. They are not bundled into client JavaScript. Names that start with `VITE_` are ignored, because Vite can inline any `VITE_` value that client code references.
 
-A static host that only serves `dist/` has no `/api` routes. Use `npm run preview`, or deploy to Vercel so the functions in `server/routes/` run with the UI. The live deployment is [compilednews.vercel.app](https://compilednews.vercel.app).
+A static host that only serves `dist/` has no `/api` routes. Use `npm run preview`, or deploy to Vercel with the bundled files in `api/` so `/api/news`, `/api/summarise`, `/api/deep-dive`, and `/api/health` are served with the UI. The live deployment is [compilednews.vercel.app](https://compilednews.vercel.app).
 
 `GET /api/health` returns `{ "status": "ok" }` when both keys are present and `{ "status": "not_configured" }` when they are not. It does not call Currents or Gemini, and it does not name the missing key.
 
