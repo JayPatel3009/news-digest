@@ -22,6 +22,15 @@ export const INVALID_REQUEST_MESSAGE = 'That request could not be processed.';
 /** Shown when the server is missing its API keys. The response does not name the keys. */
 export const NOT_CONFIGURED_MESSAGE = 'The briefing service is not configured.';
 
+/** Shown when saving to an account needs a session. */
+export const ACCOUNT_REQUIRED_MESSAGE = 'Sign in to keep this briefing on your account.';
+
+/** Shown when the account service cannot be reached. The response does not name a missing setting. */
+export const ACCOUNT_UNAVAILABLE_MESSAGE = 'Accounts are not available right now.';
+
+/** Shown when sign-in or sign-up is attempted too often. */
+export const ACCOUNT_RATE_LIMIT_MESSAGE = 'Too many account attempts. Please try again in a minute.';
+
 /** Shown for any other failure, so provider text never reaches the page. */
 export const UNEXPECTED_MESSAGE = 'Something went wrong while compiling your briefing. Please try again.';
 
@@ -34,6 +43,9 @@ const SAFE_MESSAGES = new Set<string>([
   AI_BUSY_MESSAGE,
   INVALID_REQUEST_MESSAGE,
   NOT_CONFIGURED_MESSAGE,
+  ACCOUNT_REQUIRED_MESSAGE,
+  ACCOUNT_UNAVAILABLE_MESSAGE,
+  ACCOUNT_RATE_LIMIT_MESSAGE,
   UNEXPECTED_MESSAGE,
 ]);
 

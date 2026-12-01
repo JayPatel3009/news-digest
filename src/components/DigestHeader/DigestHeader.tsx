@@ -4,6 +4,7 @@ import { useAudioBriefing } from '../../hooks/useAudioBriefing';
 import { useDigestStore } from '../../store/digestStore';
 import { copyBriefingPlainText, copyBriefingToClipboard, shareBriefing } from '../../utils/exportBriefing';
 import { useState } from 'react';
+import { Button } from '../Button/Button';
 
 /**
  * Header for the generated digest, showing the date, active topics, audio player, export options, bookmarks filter, and refresh action.
@@ -245,23 +246,10 @@ export function DigestHeader() {
             </div>
           )}
 
-          {/* Refresh Briefing Button */}
-          <button
-            onClick={() => generate()}
-            disabled={isLoading}
-            className={`
-              group flex items-center gap-2 text-[11px] font-black uppercase tracking-widest transition-all
-              ${isLoading 
-                ? 'text-gray-300 cursor-not-allowed' 
-                : 'text-gray-900 hover:text-amber-600 cursor-pointer'}
-            `}
-          >
-            {isLoading && (
-              <div className="w-3 h-3 border-2 border-amber-600 border-t-transparent rounded-full animate-spin" />
-            )}
-            <span>{isLoading ? 'Updating' : 'Refresh Briefing'}</span>
-            {!isLoading && <span className="group-hover:translate-x-1 transition-transform">→</span>}
-          </button>
+          <Button variant="quiet" busy={isLoading} onClick={() => generate()}>
+            {isLoading ? 'Updating' : 'Refresh Briefing'}
+            {!isLoading && <span aria-hidden="true">→</span>}
+          </Button>
         </div>
       </div>
     </div>

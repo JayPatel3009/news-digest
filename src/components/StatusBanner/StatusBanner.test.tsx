@@ -13,7 +13,11 @@ describe('StatusBanner', () => {
 
   it('renders fetching message', () => {
     render(<StatusBanner status="fetching" error={null} />);
-    expect(screen.getByText(/Fetching headlines/i)).toBeInTheDocument();
+    const message = screen.getByText(/Fetching headlines/i);
+    expect(message).toBeInTheDocument();
+    expect(message.parentElement?.className).toContain('bg-amber-50');
+    expect(message.parentElement?.className).not.toContain('violet');
+    expect(message.parentElement?.querySelector('[data-spinner]')).toBeTruthy();
   });
 
   it('renders summarising message', () => {

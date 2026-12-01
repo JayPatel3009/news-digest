@@ -6,6 +6,7 @@ import { ScoreBar } from '../ScoreBar/ScoreBar';
 import { useDeepDive } from '../../hooks/useDeepDive';
 import { useDigestStore } from '../../store/digestStore';
 import { clampRelevanceScore } from '../../utils/relevanceScore';
+import { Spinner } from '../Spinner/Spinner';
 
 interface ArticleCardProps {
   item: DigestItem;
@@ -175,7 +176,7 @@ export function ArticleCard({
                 </button>
                 {isLoading ? (
                   <div className="flex items-center gap-2 text-amber-800 py-1">
-                    <div className="w-3 h-3 border-2 border-amber-600 border-t-transparent rounded-full animate-spin" />
+                    <Spinner />
                     <span className="italic">Gemini is analyzing this perspective...</span>
                   </div>
                 ) : error ? (

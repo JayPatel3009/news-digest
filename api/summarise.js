@@ -302,10 +302,10 @@ function logOnce(event) {
 }
 
 // src/server/functionHttp.ts
-async function readLimitedJson(request) {
+async function readLimitedJson(request, maxBytes = MAX_BODY_BYTES) {
   try {
-    const text = await readBodyText(request);
-    if (text.length > MAX_BODY_BYTES) {
+    const text = await readBodyText(request, maxBytes);
+    if (text.length > maxBytes) {
       return { ok: false, status: 400 };
     }
     return { ok: true, body: JSON.parse(text) };
@@ -324,16 +324,17 @@ function clientKeyFromRequest(request) {
   }
   return "unknown";
 }
-async function readBodyText(request) {
+async function readBodyText(request, maxBytes) {
   if (typeof request.text === "function") {
-    return request.text();
+    const text2 = await request.text();
+    return text2.length > maxBytes ? text2.slice(0, maxBytes + 1) : text2;
   }
   const decoder = new TextDecoder();
   let text = "";
   const stream = request;
   for await (const chunk of stream) {
     text += typeof chunk === "string" ? chunk : decoder.decode(chunk, { stream: true });
-    if (text.length > MAX_BODY_BYTES) {
+    if (text.length > maxBytes) {
       return text;
     }
   }

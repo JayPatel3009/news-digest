@@ -25,6 +25,18 @@ export const SUMMARISE_RATE_LIMIT = 8;
 /** Deep-dive requests allowed per client per minute. */
 export const DEEP_DIVE_RATE_LIMIT = 20;
 
+/** Account creations allowed per client per minute. */
+export const AUTH_SIGNUP_RATE_LIMIT = 5;
+
+/** Sign-in attempts allowed per client per minute. */
+export const AUTH_SIGNIN_RATE_LIMIT = 10;
+
+/** Shelf reads and writes allowed per client per minute. */
+export const SHELF_RATE_LIMIT = 60;
+
+/** Largest JSON body accepted by the account shelf. */
+export const SHELF_MAX_BYTES = 120_000;
+
 const RATE_WINDOW_MS = 60_000;
 const MAX_CACHE_ENTRIES = 100;
 
