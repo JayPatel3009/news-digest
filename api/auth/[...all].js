@@ -1,39 +1,5 @@
-// src/server/requestLimits.ts
-var NEWS_CACHE_TTL_MS = 5 * 60 * 1e3;
-var AUTH_SIGNUP_RATE_LIMIT = 5;
-var AUTH_SIGNIN_RATE_LIMIT = 10;
-var RATE_WINDOW_MS = 6e4;
-var buckets = /* @__PURE__ */ new Map();
-function allowRequest(bucket, limit, now = Date.now()) {
-  const current = buckets.get(bucket);
-  if (!current || now >= current.resetAt) {
-    buckets.set(bucket, { count: 1, resetAt: now + RATE_WINDOW_MS });
-    return true;
-  }
-  if (current.count >= limit) {
-    return false;
-  }
-  current.count += 1;
-  return true;
-}
-
-// src/server/authGate.ts
-function authRateRule(pathname, method) {
-  if (method !== "POST") {
-    return null;
-  }
-  if (pathname.endsWith("/sign-up/email")) {
-    return { bucket: "auth:sign-up", limit: AUTH_SIGNUP_RATE_LIMIT };
-  }
-  if (pathname.endsWith("/sign-in/email")) {
-    return { bucket: "auth:sign-in", limit: AUTH_SIGNIN_RATE_LIMIT };
-  }
-  return null;
-}
-
-// src/utils/userFacingError.ts
-var ACCOUNT_UNAVAILABLE_MESSAGE = "Accounts are not available right now.";
-var ACCOUNT_RATE_LIMIT_MESSAGE = "Too many account attempts. Please try again in a minute.";
+// server/routes/auth/[...all].ts
+import { toNodeHandler } from "better-auth/node";
 
 // server/auth.ts
 import { Pool, neonConfig } from "@neondatabase/serverless";
@@ -105,6 +71,43 @@ function getAuth() {
   return authInstance;
 }
 
+// src/server/requestLimits.ts
+var NEWS_CACHE_TTL_MS = 5 * 60 * 1e3;
+var AUTH_SIGNUP_RATE_LIMIT = 5;
+var AUTH_SIGNIN_RATE_LIMIT = 10;
+var RATE_WINDOW_MS = 6e4;
+var buckets = /* @__PURE__ */ new Map();
+function allowRequest(bucket, limit, now = Date.now()) {
+  const current = buckets.get(bucket);
+  if (!current || now >= current.resetAt) {
+    buckets.set(bucket, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    return true;
+  }
+  if (current.count >= limit) {
+    return false;
+  }
+  current.count += 1;
+  return true;
+}
+
+// src/server/authGate.ts
+function authRateRule(pathname, method) {
+  if (method !== "POST") {
+    return null;
+  }
+  if (pathname.endsWith("/sign-up/email")) {
+    return { bucket: "auth:sign-up", limit: AUTH_SIGNUP_RATE_LIMIT };
+  }
+  if (pathname.endsWith("/sign-in/email")) {
+    return { bucket: "auth:sign-in", limit: AUTH_SIGNIN_RATE_LIMIT };
+  }
+  return null;
+}
+
+// src/utils/userFacingError.ts
+var ACCOUNT_UNAVAILABLE_MESSAGE = "Accounts are not available right now.";
+var ACCOUNT_RATE_LIMIT_MESSAGE = "Too many account attempts. Please try again in a minute.";
+
 // src/server/authRequest.ts
 var ROUTING_PARAMS = ["...all", "path"];
 function authRequestUrl(url, headers) {
@@ -122,6 +125,11 @@ function authRequestUrl(url, headers) {
   }
   return parsed.toString();
 }
+function authNodePath(url) {
+  const absolute = authRequestUrl(url, { host: "localhost" });
+  const parsed = new URL(absolute);
+  return `${parsed.pathname}${parsed.search}`;
+}
 function routingSplat(url) {
   for (const name of ROUTING_PARAMS) {
     const value = url.searchParams.get(name);
@@ -132,8 +140,14 @@ function routingSplat(url) {
   return null;
 }
 function headerValue(headers, name) {
-  const raw = headers.get(name) ?? "";
-  return raw.split(",")[0]?.trim() ?? "";
+  if (typeof headers.get === "function") {
+    const raw2 = headers.get(name) ?? "";
+    return raw2.split(",")[0]?.trim() ?? "";
+  }
+  const record = headers;
+  const raw = record[name] ?? record[name.toLowerCase()];
+  const value = Array.isArray(raw) ? raw[0] ?? "" : raw ?? "";
+  return value.split(",")[0]?.trim() ?? "";
 }
 
 // server/neonShelf.ts
@@ -203,6 +217,13 @@ var digestResponseSchema = {
 };
 
 // src/server/functionHttp.ts
+function requestUrl(request) {
+  const raw = request.url || "/";
+  if (raw.startsWith("http://") || raw.startsWith("https://")) {
+    return new URL(raw);
+  }
+  return new URL(raw, "https://localhost");
+}
 function clientKeyFromRequest(request) {
   const forwarded = request.headers?.get?.("x-forwarded-for");
   if (typeof forwarded === "string" && forwarded.trim()) {
@@ -234,9 +255,49 @@ async function sendWebResponse(web, response) {
 }
 
 // server/routes/auth/[...all].ts
+function isNodeRequest(request, response) {
+  const headers = request.headers;
+  return !!response && typeof response.end === "function" && !!headers && typeof headers.get !== "function";
+}
+function nodeClientKey(request) {
+  const forwarded = request.headers["x-forwarded-for"];
+  const raw = Array.isArray(forwarded) ? forwarded[0] : forwarded;
+  if (typeof raw === "string" && raw.trim()) {
+    return raw.split(",")[0]?.trim().slice(0, 80) || "unknown";
+  }
+  return "unknown";
+}
+function sendNodeJson(response, status, message) {
+  response.statusCode = status;
+  response.setHeader("content-type", "application/json");
+  response.end(JSON.stringify({ message }));
+}
 async function handler(request, response) {
-  const result = await handleAuthRequest(request, clientKeyFromRequest(request));
-  return sendWebResponse(result, response);
+  if (!isNodeRequest(request, response)) {
+    const result = await handleAuthRequest(request, clientKeyFromRequest(request));
+    return sendWebResponse(result, response);
+  }
+  const nodeResponse = response;
+  request.url = authNodePath(request.url || "/");
+  try {
+    const auth = getAuth();
+    if (!auth) {
+      sendNodeJson(nodeResponse, 503, ACCOUNT_UNAVAILABLE_MESSAGE);
+      return;
+    }
+    const rule = authRateRule(requestUrl(request).pathname, request.method ?? "GET");
+    if (rule && !allowRequest(`${rule.bucket}:${nodeClientKey(request)}`, rule.limit)) {
+      sendNodeJson(nodeResponse, 429, ACCOUNT_RATE_LIMIT_MESSAGE);
+      return;
+    }
+    await toNodeHandler(auth)(request, nodeResponse);
+  } catch (error) {
+    console.error("auth request failed", error instanceof Error ? error.name : "error");
+    if (!nodeResponse.headersSent) {
+      sendNodeJson(nodeResponse, 503, ACCOUNT_UNAVAILABLE_MESSAGE);
+    }
+  }
+  return;
 }
 export {
   handler as default

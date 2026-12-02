@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authRequestUrl } from './authRequest';
+import { authNodePath, authRequestUrl } from './authRequest';
 
 describe('authRequestUrl', () => {
   it('turns a Vercel path into the live sign-in address', () => {
@@ -17,6 +17,17 @@ describe('authRequestUrl', () => {
     expect(authRequestUrl('http://127.0.0.1:5173/api/auth/get-session', headers)).toBe(
       'http://127.0.0.1:5173/api/auth/get-session',
     );
+  });
+
+  it('reads the host from a Node header object', () => {
+    expect(authRequestUrl('/api/auth/get-session', {
+      host: 'dailynewsdigest.vercel.app',
+      'x-forwarded-proto': 'https',
+    })).toBe('https://dailynewsdigest.vercel.app/api/auth/get-session');
+  });
+
+  it('restores the browser path for the Node function', () => {
+    expect(authNodePath('/api/auth/[...all]?path=sign-in/email')).toBe('/api/auth/sign-in/email');
   });
 
   it('restores the path when a rewrite leaves only the routing parameter', () => {
