@@ -105,6 +105,37 @@ function getAuth() {
   return authInstance;
 }
 
+// src/server/authRequest.ts
+var ROUTING_PARAMS = ["...all", "path"];
+function authRequestUrl(url, headers) {
+  const host = headerValue(headers, "x-forwarded-host") || headerValue(headers, "host") || "localhost";
+  const proto = headerValue(headers, "x-forwarded-proto") || (host.startsWith("localhost") || host.startsWith("127.0.0.1") ? "http" : "https");
+  const parsed = new URL(url, `${proto}://${host}`);
+  const splat = routingSplat(parsed);
+  const nested = splat ? `/api/auth/${splat.split("/").filter(Boolean).join("/")}` : "";
+  const pathnameIsRouteFile = parsed.pathname.includes("[") || parsed.pathname === "/api/auth";
+  if (nested && pathnameIsRouteFile) {
+    parsed.pathname = nested;
+  }
+  for (const name of ROUTING_PARAMS) {
+    parsed.searchParams.delete(name);
+  }
+  return parsed.toString();
+}
+function routingSplat(url) {
+  for (const name of ROUTING_PARAMS) {
+    const value = url.searchParams.get(name);
+    if (value) {
+      return value;
+    }
+  }
+  return null;
+}
+function headerValue(headers, name) {
+  const raw = headers.get(name) ?? "";
+  return raw.split(",")[0]?.trim() ?? "";
+}
+
 // server/neonShelf.ts
 import { neon } from "@neondatabase/serverless";
 
@@ -113,7 +144,7 @@ async function handleAuthRequest(request, clientKey) {
   if (!getAuth()) {
     return Response.json({ message: ACCOUNT_UNAVAILABLE_MESSAGE }, { status: 503 });
   }
-  const url = new URL(request.url);
+  const url = new URL(authRequestUrl(request.url, request.headers));
   const rule = authRateRule(url.pathname, request.method);
   if (rule && !allowRequest(`${rule.bucket}:${clientKey}`, rule.limit)) {
     return Response.json({ message: ACCOUNT_RATE_LIMIT_MESSAGE }, { status: 429 });
@@ -123,7 +154,8 @@ async function handleAuthRequest(request, clientKey) {
     if (!auth) {
       return Response.json({ message: ACCOUNT_UNAVAILABLE_MESSAGE }, { status: 503 });
     }
-    return await auth.handler(request);
+    const forwarded = url.toString() === request.url ? request : new Request(url, request);
+    return await auth.handler(forwarded);
   } catch (error) {
     console.error("auth request failed", error instanceof Error ? error.name : "error");
     return Response.json({ message: ACCOUNT_UNAVAILABLE_MESSAGE }, { status: 503 });
