@@ -1,3 +1,4 @@
+import { Navigate, Route, Routes } from 'react-router';
 import { useDigest } from './hooks/useDigest';
 import { useDigestStore } from './store/digestStore';
 import { TopicSelector } from './components/TopicSelector/TopicSelector';
@@ -15,12 +16,88 @@ import type { DigestItem } from './domain/index';
 import { GEMINI_MODEL_LABEL } from './utils/geminiModel';
 import { packNewsprintColumns, storyWeight } from './utils/packNewsprintColumns';
 import { presentDigest } from './utils/presentStories';
+import { AccountBar } from './components/AccountBar/AccountBar';
+import { AuthGate } from './components/AuthGate/AuthGate';
+import { Button } from './components/Button/Button';
+import { Spinner } from './components/Spinner/Spinner';
+import { useAccountSync } from './hooks/useAccountSync';
+import { authClient } from './auth-client';
+
+/**
+ * Sends the reader to sign-in, sign-up, or the briefing.
+ */
+function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<HomeRoute />} />
+      <Route path="/sign-in" element={<AuthRoute mode="sign-in" />} />
+      <Route path="/sign-up" element={<AuthRoute mode="sign-up" />} />
+      <Route path="*" element={<FallbackRoute />} />
+    </Routes>
+  );
+}
+
+/**
+ * Briefing home. Signed-out readers go to the sign-in page.
+ */
+function HomeRoute() {
+  const { data, isPending } = authClient.useSession();
+  if (isPending) {
+    return <SessionPending />;
+  }
+  if (!data?.user) {
+    return <Navigate to="/sign-in" replace />;
+  }
+  return <DigestApp />;
+}
+
+/**
+ * Sign-in or sign-up page. A signed-in reader is sent home.
+ */
+function AuthRoute({ mode }: { mode: 'sign-in' | 'sign-up' }) {
+  const { data, isPending } = authClient.useSession();
+  if (isPending) {
+    return <SessionPending />;
+  }
+  if (data?.user) {
+    return <Navigate to="/" replace />;
+  }
+  return <AuthGate mode={mode} />;
+}
+
+/**
+ * Unknown addresses follow the same rule as the home page.
+ */
+function FallbackRoute() {
+  const { data, isPending } = authClient.useSession();
+  if (isPending) {
+    return <SessionPending />;
+  }
+  return <Navigate to={data?.user ? '/' : '/sign-in'} replace />;
+}
+
+/**
+ * Shown while the session cookie is still being read.
+ */
+function SessionPending() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#fafaf9]" role="status">
+      <div className="flex flex-col items-center gap-4">
+        <Spinner />
+        <p className="text-[11px] font-bold uppercase tracking-[0.25em] text-gray-400">
+          Checking your account
+        </p>
+      </div>
+    </div>
+  );
+}
 
 /**
  * Main application component.
  * Layout: Header -> TopicSelector -> Status -> DigestContent | EmptyState
  */
-function App() {
+function DigestApp() {
+  useAccountSync();
   const { digest, status, error, generate, openPage, pageNotice, currentPage, isLastPage } = useDigest();
   const { bookmarks, showBookmarksOnly, setShowBookmarksOnly, layout, briefingSearch, mutedSources } = useDigestStore();
 
@@ -43,6 +120,7 @@ function App() {
       <div className={layout === 'newsprint'
         ? 'w-full px-4 sm:px-6 lg:px-10 py-10 md:py-14'
         : 'max-w-4xl mx-auto px-6 py-12 md:py-20'}>
+        <AccountBar />
         {/* Global Header */}
         <header className="mb-12 text-center space-y-4">
           <div className="inline-block px-4 py-1 border-y border-gray-900">
@@ -76,13 +154,9 @@ function App() {
                   Select your topics above to begin.
                 </p>
               </div>
-              <button
-                onClick={() => generate()}
-                disabled={isGenerating}
-                className="group relative px-12 py-4 bg-gray-900 text-white font-bold rounded-sm overflow-hidden transition-all hover:bg-amber-600 active:scale-95"
-              >
-                <span className="relative z-10 uppercase tracking-[0.2em] text-sm">Compile My Digest</span>
-              </button>
+              <Button onClick={() => generate()} disabled={isGenerating}>
+                Compile My Digest
+              </Button>
             </div>
           )}
 
@@ -225,13 +299,9 @@ function EmptySavedStories({ onShowAll }: { onShowAll: () => void }) {
       <p className="text-gray-500 font-serif italic text-lg">No saved stories yet.</p>
       <p className="text-gray-400 text-xs">Click the "Save" button on any article card to bookmark stories for later reading.</p>
       <div>
-        <button
-          type="button"
-          onClick={onShowAll}
-          className="mt-4 px-4 py-2 bg-gray-900 text-white text-xs font-bold rounded-full hover:bg-amber-600 transition-colors cursor-pointer"
-        >
+        <Button onClick={onShowAll} className="mt-4">
           View All Stories
-        </button>
+        </Button>
       </div>
     </div>
   );

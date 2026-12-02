@@ -15,22 +15,40 @@ import { EMPTY_PAGE_MESSAGE } from '../utils/userFacingError';
 import {
   MAX_BOOKMARKS,
   MAX_CUSTOM_TOPICS,
+  PREVIOUS_URLS_KEY,
   cleanTopicLabel,
+  freshBriefingUrls,
   readPreferences,
-  rememberBriefingUrls,
   toggleNamedSource,
   writePreferences,
   type ReaderPreferences,
 } from '../utils/readerPreferences';
+import {
+  parseBookmarks,
+  parseCustomTopics,
+  readLocalShelf,
+  type AccountShelf,
+  BOOKMARKS_STORAGE_KEY,
+  CUSTOM_TOPICS_STORAGE_KEY,
+} from '../utils/accountShelf';
 
 export type { DigestLayout };
 
-const CUSTOM_TOPICS_STORAGE_KEY = 'custom_topics';
-const BOOKMARKS_STORAGE_KEY = 'saved_articles';
+/** Where the shelf is written. Remote skips localStorage except for the device voice. */
+let shelfMode: 'local' | 'remote' = 'local';
+
+/**
+ * Whether account saves should stay in this browser.
+ *
+ * @returns True for a guest. A signed-in reader is stored by the account API.
+ */
+function persistLocally(): boolean {
+  return shelfMode !== 'remote';
+}
 
 /**
  * Loads custom topics from localStorage if available.
- * 
+ *
  * @returns An array of custom Topic objects.
  */
 function loadCustomTopics(): Topic[] {
@@ -39,38 +57,23 @@ function loadCustomTopics(): Topic[] {
   }
   try {
     const raw = localStorage.getItem(CUSTOM_TOPICS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (Array.isArray(parsed)) {
-      return parsed
-        .filter(
-          (t): t is Topic =>
-            typeof t === 'object' &&
-            t !== null &&
-            typeof (t as { id?: unknown }).id === 'string' &&
-            typeof (t as { label?: unknown }).label === 'string' &&
-            typeof (t as { query?: unknown }).query === 'string' &&
-            typeof (t as { isActive?: unknown }).isActive === 'boolean'
-        )
-        .map((t) => ({ ...t, isCustom: true }));
-    }
+    return parseCustomTopics(raw ? JSON.parse(raw) as unknown : undefined);
   } catch {
-    // If malformed, ignore and start fresh
+    return [];
   }
-  return [];
 }
 
 /**
- * Persists custom topics to localStorage.
- * 
+ * Persists custom topics to localStorage while the reader is signed out.
+ *
  * @param topics - All topics in the store.
  */
 function saveCustomTopics(topics: Topic[]): void {
-  if (typeof window === 'undefined' || !window.localStorage) {
+  if (!persistLocally() || typeof window === 'undefined' || !window.localStorage) {
     return;
   }
   try {
-    const customOnly = topics.filter((t) => t.isCustom);
+    const customOnly = topics.filter((topic) => topic.isCustom);
     localStorage.setItem(CUSTOM_TOPICS_STORAGE_KEY, JSON.stringify(customOnly));
   } catch {
     // Storage quota or restriction error, fail gracefully
@@ -79,7 +82,7 @@ function saveCustomTopics(topics: Topic[]): void {
 
 /**
  * Loads saved articles from localStorage.
- * 
+ *
  * @returns Array of saved Article objects.
  */
 function loadBookmarks(): Article[] {
@@ -88,31 +91,19 @@ function loadBookmarks(): Article[] {
   }
   try {
     const raw = localStorage.getItem(BOOKMARKS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (Array.isArray(parsed)) {
-      return parsed.filter(
-        (a): a is Article =>
-          typeof a === 'object' &&
-          a !== null &&
-          typeof (a as { id?: unknown }).id === 'string' &&
-          typeof (a as { title?: unknown }).title === 'string' &&
-          typeof (a as { url?: unknown }).url === 'string'
-      );
-    }
+    return parseBookmarks(raw ? JSON.parse(raw) as unknown : undefined);
   } catch {
-    // Ignore storage parse errors
+    return [];
   }
-  return [];
 }
 
 /**
- * Persists saved articles to localStorage.
- * 
+ * Persists saved articles to localStorage while the reader is signed out.
+ *
  * @param bookmarks - The updated array of bookmarked articles.
  */
 function saveBookmarks(bookmarks: Article[]): void {
-  if (typeof window === 'undefined' || !window.localStorage) {
+  if (!persistLocally() || typeof window === 'undefined' || !window.localStorage) {
     return;
   }
   try {
@@ -120,6 +111,10 @@ function saveBookmarks(bookmarks: Article[]): void {
   } catch {
     // Fail gracefully
   }
+}
+
+function loadPreviousUrls(): string[] {
+  return readLocalShelf(browserLocal()).previousUrls;
 }
 
 interface DigestState {
@@ -142,6 +137,12 @@ interface DigestState {
   audioRate: number;
   audioVoiceURI: string;
   audioScope: AudioScope;
+  /** Guest shelves stay in this browser. Signed-in shelves are saved on the account. */
+  accountMode: 'local' | 'remote';
+  /** Page-1 URLs from the previous compile, used for the New badge. */
+  previousUrls: string[];
+  /** Shown when the account shelf could not be loaded or saved. */
+  accountNotice: string | null;
 
   setTopics: (topics: Topic[]) => void;
   addCustomTopic: (label: string) => boolean;
@@ -161,6 +162,9 @@ interface DigestState {
   setAudioRate: (audioRate: number) => void;
   setAudioVoice: (audioVoiceURI: string) => void;
   setAudioScope: (audioScope: AudioScope) => void;
+  replaceAccountShelf: (shelf: AccountShelf) => void;
+  setAccountMode: (accountMode: 'local' | 'remote') => void;
+  setAccountNotice: (accountNotice: string | null) => void;
   reset: () => void;
 }
 
@@ -246,7 +250,12 @@ export const useDigestStore = create<DigestState>((set, get) => {
       audioScope: current.audioScope,
       ...partial,
     };
-    writePreferences(browserLocal(), next);
+    if (persistLocally()) {
+      writePreferences(browserLocal(), next);
+    } else {
+      const stored = readPreferences(browserLocal());
+      writePreferences(browserLocal(), { ...stored, audioVoiceURI: next.audioVoiceURI });
+    }
     set(partial);
   };
   return {
@@ -259,6 +268,9 @@ export const useDigestStore = create<DigestState>((set, get) => {
   ...preferences,
   newArticleUrls: [],
   briefingSearch: '',
+  accountMode: 'local',
+  previousUrls: loadPreviousUrls(),
+  accountNotice: null,
 
   setTopics: (topics) => {
     saveCustomTopics(topics);
@@ -321,7 +333,9 @@ export const useDigestStore = create<DigestState>((set, get) => {
   setStatus: (status) => set({ status }),
   setError: (error) => set({ error }),
   setLayout: (layout) => {
-    writeLayout(browserLocal(), layout);
+    if (persistLocally()) {
+      writeLayout(browserLocal(), layout);
+    }
     set({ layout });
   },
   applyPageCache: (cache, source) => {
@@ -330,10 +344,25 @@ export const useDigestStore = create<DigestState>((set, get) => {
     if (source === 'network' && cache.currentPage === 1) {
       const entry = cache.pages[String(cache.currentPage)];
       if (entry && !isEmptyDigestPage(entry)) {
-        newArticleUrls = rememberBriefingUrls(
-          entry.items.map((item) => item.article.url),
-          browserLocal(),
-        );
+        const urls = entry.items.map((item) => item.article.url).slice(0, 50);
+        const fresh = freshBriefingUrls(urls, get().previousUrls);
+        if (persistLocally()) {
+          try {
+            browserLocal()?.setItem(PREVIOUS_URLS_KEY, JSON.stringify(urls));
+          } catch {
+            // The badges can wait until the next successful write.
+          }
+        }
+        newArticleUrls = fresh;
+        set({
+          pageCache: cache,
+          currentPage: cache.currentPage,
+          error: null,
+          newArticleUrls,
+          previousUrls: urls,
+          ...viewFromCache(cache, source),
+        });
+        return;
       }
     }
     set({
@@ -354,6 +383,30 @@ export const useDigestStore = create<DigestState>((set, get) => {
   setAudioRate: (audioRate) => savePreferences({ audioRate }),
   setAudioVoice: (audioVoiceURI) => savePreferences({ audioVoiceURI }),
   setAudioScope: (audioScope) => savePreferences({ audioScope }),
+  replaceAccountShelf: (shelf) => {
+    shelfMode = 'remote';
+    const voice = get().audioVoiceURI;
+    set({
+      accountMode: 'remote',
+      topics: [...DEFAULT_TOPICS, ...shelf.customTopics],
+      bookmarks: shelf.bookmarks,
+      layout: shelf.layout,
+      previousUrls: shelf.previousUrls,
+      windowDays: shelf.preferences.windowDays,
+      language: shelf.preferences.language,
+      country: shelf.preferences.country,
+      mutedSources: shelf.preferences.mutedSources,
+      audioRate: shelf.preferences.audioRate,
+      audioScope: shelf.preferences.audioScope,
+      audioVoiceURI: voice,
+      accountNotice: null,
+    });
+  },
+  setAccountMode: (accountMode) => {
+    shelfMode = accountMode;
+    set({ accountMode });
+  },
+  setAccountNotice: (accountNotice) => set({ accountNotice }),
   reset: () => {
     clearDigestCache(browserSession());
     set({

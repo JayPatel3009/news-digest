@@ -6,7 +6,7 @@ import { MAX_BODY_BYTES } from './requestLimits';
  */
 export interface NodeResponse {
   statusCode: number;
-  setHeader: (name: string, value: string) => void;
+  setHeader: (name: string, value: string | readonly string[]) => void;
   end: (body: string) => void;
 }
 
@@ -38,10 +38,10 @@ export type ReadBodyResult =
  * @param request - Incoming request.
  * @returns The parsed value, or a 400 result.
  */
-export async function readLimitedJson(request: Request): Promise<ReadBodyResult> {
+export async function readLimitedJson(request: Request, maxBytes = MAX_BODY_BYTES): Promise<ReadBodyResult> {
   try {
-    const text = await readBodyText(request);
-    if (text.length > MAX_BODY_BYTES) {
+    const text = await readBodyText(request, maxBytes);
+    if (text.length > maxBytes) {
       return { ok: false, status: 400 };
     }
     return { ok: true, body: JSON.parse(text) as unknown };
@@ -68,9 +68,10 @@ export function clientKeyFromRequest(request: { headers?: { get?: (name: string)
   return 'unknown';
 }
 
-async function readBodyText(request: Request): Promise<string> {
+async function readBodyText(request: Request, maxBytes: number): Promise<string> {
   if (typeof request.text === 'function') {
-    return request.text();
+    const text = await request.text();
+    return text.length > maxBytes ? text.slice(0, maxBytes + 1) : text;
   }
 
   const decoder = new TextDecoder();
@@ -78,7 +79,7 @@ async function readBodyText(request: Request): Promise<string> {
   const stream = request as unknown as AsyncIterable<Uint8Array | string>;
   for await (const chunk of stream) {
     text += typeof chunk === 'string' ? chunk : decoder.decode(chunk, { stream: true });
-    if (text.length > MAX_BODY_BYTES) {
+    if (text.length > maxBytes) {
       return text;
     }
   }
@@ -100,4 +101,30 @@ export function sendResult(result: JsonResult, response?: NodeResponse): Respons
     return undefined;
   }
   return jsonResponse(result);
+}
+
+/**
+ * Sends a Web Response, including every `Set-Cookie`, through the Node adapter.
+ *
+ * @param web - Response from Better Auth or another handler.
+ * @param response - Node response, when the runtime provides one.
+ * @returns The same response for Web runtimes, otherwise nothing.
+ */
+export async function sendWebResponse(web: Response, response?: NodeResponse): Promise<Response | undefined> {
+  if (!response || typeof response.end !== 'function') {
+    return web;
+  }
+  response.statusCode = web.status;
+  const cookies = typeof web.headers.getSetCookie === 'function' ? web.headers.getSetCookie() : [];
+  web.headers.forEach((value, key) => {
+    if (key.toLowerCase() === 'set-cookie') {
+      return;
+    }
+    response.setHeader(key, value);
+  });
+  if (cookies.length > 0) {
+    response.setHeader('set-cookie', cookies);
+  }
+  response.end(await web.text());
+  return undefined;
 }

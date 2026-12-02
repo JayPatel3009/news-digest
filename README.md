@@ -2,7 +2,7 @@
 
 > **AI-powered news briefing — built entirely with structured vibe coding using Gemini CLI agents.**
 
-The Daily Digest fetches live headlines from the Currents news API, summarises and ranks them using Google's Gemini API, and delivers a personalised daily briefing tailored to your selected topics. The live app is at [compilednews.vercel.app](https://compilednews.vercel.app). API keys stay on the server. There is no database and no user account.
+The Daily Digest fetches live headlines from the Currents news API, summarises and ranks them using Google's Gemini API, and delivers a personalised daily briefing tailored to your selected topics. The live app is at [compilednews.vercel.app](https://compilednews.vercel.app). API keys stay on the server. The briefing opens only after you sign in. Saved stories and reader choices are stored on the account in Postgres.
 
 This project was built in a single afternoon as a live demo for a presentation on effective AI use in software development. Every agent session, architecture decision, bug, and honest moment is documented in [`BUILD_DIARY.md`](./BUILD_DIARY.md).
 
@@ -39,26 +39,29 @@ This project was built in a single afternoon as a live demo for a presentation o
 ## ✨ Features
 
 - **Built-in topics** — Technology, AI, Finance, Science, Health, Space, Climate, Politics, Culture, and Design. Click a chip to turn it on or off. At least one topic stays selected, so the last active chip cannot be turned off
-- **Add Topic** — under **Your Focus**, click **+ Add Topic**, type a subject such as Robotics or Crypto, and press **Add**. The new chip is selected immediately. The next compile searches Currents for that label. Click the ✕ on a custom chip to remove it. Built-in topics cannot be deleted. You can keep up to 20 custom topics, each up to 80 characters, and they stay in `localStorage` after the tab closes
-- **Time window** — **Today**, **3 days**, or **7 days**. The choice applies the next time you compile, and it is remembered on this browser
+- **Sign in** — opening the app goes to `/sign-in`. **Create account** is at `/sign-up`. The briefing at `/` stays closed until the session cookie is valid. A visit to any other address follows the same rule. Refreshing `/sign-in` or `/sign-up` still loads the app
+- **Account shelf** — custom topics, saved stories, layout, time window, language, country, hidden publishers, audio speed, audio scope, and the previous page-1 URLs are saved to the account and come back on another browser. The speech voice stays on this computer, because that voice may not exist elsewhere. The first successful sign-in copies this browser's older local shelf once
+- **Add Topic** — under **Your Focus**, click **+ Add Topic**, type a subject such as Robotics or Crypto, and press **Add**. The new chip is selected immediately. The next compile searches Currents for that label. Click the ✕ on a custom chip to remove it. Built-in topics cannot be deleted. You can keep up to 20 custom topics, each up to 80 characters
+- **Time window** — **Today**, **3 days**, or **7 days**. The choice applies the next time you compile, and it is saved on the account
 - **Language and country** — English, Spanish, French, German, Hindi, Portuguese, Japanese, or Chinese, and an optional country (United States, United Kingdom, Australia, New Zealand, Canada, India, or any country). These also apply on the next compile
 - **AI curation** — Gemini reads, ranks, and summarises every article with a 0–100 relevance score and a one-sentence explanation of why it matters today
 - **Executive briefing** — a short summary of the biggest stories, written by Gemini
 - **Live headlines** — one Currents search per selected topic, in parallel. Each page shows up to 10 stories, and each headline links out to the publisher
-- **What changed** — after a fresh compile of page 1, stories that were not in the previous page-1 briefing are marked **New**. The comparison stays on this browser
+- **What changed** — after a fresh compile of page 1, stories that were not in the previous page-1 briefing are marked **New**. The comparison is saved on the account
 - **Search this briefing** — filters the stories on screen, including the saved shelf, without another news request. It matches the title, description, source, and AI insight
-- **Saved stories** — **Save** on a card keeps that story. **Saved Stories** then opens the full list stored in this browser, including stories from earlier pages and earlier briefings, not only the page you are looking at. Up to 100 bookmarks. Search filters that shelf too
-- **Hide source** — on each card, **Hide source** removes every story from that publisher. A **Show {publisher}** chip then appears with the window, language, and country controls. Click that chip to bring the publisher back. Clicking it again hides the publisher once more. At most three stories from one publisher appear on a page. The hidden list stays on this device and is not sent to the server
+- **Saved stories** — **Save** on a card keeps that story on the account. **Saved Stories** then opens the full list, including stories from earlier pages and earlier briefings, not only the page you are looking at. Up to 100 bookmarks. Search filters that shelf too
+- **Hide source** — on each card, **Hide source** removes every story from that publisher. A **Show {publisher}** chip then appears with the window, language, and country controls. Click that chip to bring the publisher back. Clicking it again hides the publisher once more. At most three stories from one publisher appear on a page. The hidden list is saved on the account
 - **Related coverage** — stories that share a subject stay next to each other. Each card has its own **Deep Dive**
 - **Deep dives** — **Explain simply**, **Counter-arguments**, or **Strategic impact**. The answer stays on the card until you close it
 - **Audio briefing** — **Listen to Brief** reads the summary through the browser's Web Speech API. Switch between **Top 5** and **Full page**, pick **1x**, **1.25x**, or **1.5x**, and choose a voice the browser offers. Pause, resume, and stop are on the same control
 - **Copy, share, email, and print** — **Copy Brief** puts Markdown on the clipboard, **Share** opens the browser share sheet, **Email** copies a plain-text version, and **Print** uses the browser print dialog with the controls hidden
-- **Layouts** — **Classic** is the stacked list. **Newsprint** is the wider newspaper layout. The choice is remembered
+- **Layouts** — **Classic** is the stacked list. **Newsprint** is the wider newspaper layout. The choice is saved on the account
+- **Shared actions** — Sign in, Create account, Sign out, Compile My Digest, Refresh Briefing, and Previous/Next use one pill button. The fill is gray, the hover is amber, and the cursor is a pointer. A busy action shows the amber spinner and ignores another click
 - **Pages** — **Previous** and **Next** move through up to five pages. A page you already opened in this tab is reused from the session cache
 - **Refresh** — **Refresh Briefing** compiles again for the topics, window, language, and country you have selected
 - **Session caching** — the last generated digest is persisted to `sessionStorage`, so a page refresh restores the briefing without calling the APIs again
 - **Loading and error states** — a status banner covers fetching, summarising, and failures. A busy Gemini response says the AI is busy and is not retried in a loop. An error boundary catches a render crash
-- **Privacy-first** — no database, no user accounts, no tracking. API keys stay on the server. Bookmarks, custom topics, layout, window, language, country, hidden publishers, and audio choices stay in this browser
+- **Accounts** — email and password, with the session kept in an HttpOnly cookie. Passwords are at least 8 characters. There is no email verification and no password-reset mail. API keys stay on the server and are never stored on the account
 - **One local process** — `npm run dev` or `npm run preview` runs the UI and the API routes together. Production uses the same handlers as Vercel functions
 
 ---
@@ -73,7 +76,10 @@ This project was built in a single afternoon as a live demo for a presentation o
 | Styling | Tailwind CSS v4 | `@tailwindcss/vite` plugin — no config file needed |
 | AI | Google Generative AI SDK | Model: `gemini-2.5-flash-lite`, called on the server |
 | News data | Currents | Free tier — 250 req/day, production use allowed with attribution |
-| State | Zustand | Global digest, topic, and bookmark state |
+| Routing | React Router | `/` is the briefing. `/sign-in` and `/sign-up` are the account pages |
+| Auth | Better Auth | Email and password. The session is an HttpOnly cookie |
+| Database | Neon Postgres | Accounts and the saved shelf. Connected through the Vercel Marketplace free plan |
+| State | Zustand | Digest, topics, and the account shelf while you are signed in |
 | Testing | Vitest + React Testing Library | Colocated test files |
 
 ---
@@ -110,18 +116,26 @@ Copy the example file and fill in your real keys:
 cp .env.example .env.local
 ```
 
-Open `.env.local` and set these two names:
+Open `.env.local` and set these names:
 
 ```env
 CURRENTS_API_KEY=your_currents_api_key_here
 GEMINI_API_KEY=your_gemini_api_key_here
+DATABASE_URL=postgres://user:password@host/neondb?sslmode=require
+BETTER_AUTH_SECRET=replace-with-a-long-random-string
 ```
 
-Those are the only key names the server reads. A `VITE_` prefix is not used. `VITE_CURRENTS_API_KEY`, `VITE_GEMINI_API_KEY`, and `VITE_NEWS_API_KEY` are ignored, and `npm run dev` will not start while the two names above are missing. If an older file still has the `VITE_` prefix, drop it from the Currents and Gemini lines and delete the news line.
+`CURRENTS_API_KEY` and `GEMINI_API_KEY` are required for the briefing. `DATABASE_URL` is the Neon connection string, and `BETTER_AUTH_SECRET` signs the session cookie. A `VITE_` prefix is not used. `VITE_CURRENTS_API_KEY`, `VITE_GEMINI_API_KEY`, and `VITE_NEWS_API_KEY` are ignored, and `npm run dev` will not start while the Currents and Gemini names are missing. If an older file still has the `VITE_` prefix, drop it from the Currents and Gemini lines and delete the news line.
+
+Create the account tables once the database URL is set:
+
+```bash
+npm run migrate
+```
 
 A `VERCEL_OIDC_TOKEN` left by the Vercel CLI can stay. The app does not read it.
 
-`npm run dev` and `npm run preview` refuse to start when either key is missing. `npm run build` still runs, so a hosted build can inject the keys afterwards. On Vercel, set `CURRENTS_API_KEY` and `GEMINI_API_KEY` as project environment variables.
+`npm run dev` and `npm run preview` refuse to start when either news key is missing. `npm run build` still runs, so a hosted build can inject the keys afterwards. On Vercel, set `CURRENTS_API_KEY`, `GEMINI_API_KEY`, `DATABASE_URL`, and `BETTER_AUTH_SECRET` for Production, Preview, and Development. Without `DATABASE_URL`, the briefing routes still run and the account pages say that accounts are unavailable.
 
 `npm run dev` and `npm run preview` trust certificates in the operating-system store, so a corporate proxy whose root is already installed in Windows or macOS works without extra setup. Set `ALLOW_INSECURE_TLS=true` only when those checks still fail. Leave it unset everywhere else.
 
@@ -135,9 +149,9 @@ A `VERCEL_OIDC_TOKEN` left by the Vercel CLI can stay. The app does not read it.
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173) in your browser.
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173) in your browser. The address moves to `/sign-in`. Create an account at `/sign-up`, or sign in. The password needs at least 8 characters.
 
-Select one or more topics. To follow something that is not in the built-in list, click **+ Add Topic**, type the subject, and press **Add**. Then click **Compile My Digest**.
+After sign-in you land on `/`. Select one or more topics. To follow something that is not in the built-in list, click **+ Add Topic**, type the subject, and press **Add**. Then click **Compile My Digest**. Sign out from the control at the top of the briefing. While sign-in, sign-up, or sign-out is working, the button shows the amber spinner.
 
 ---
 
@@ -156,7 +170,7 @@ npm run build
 npm run preview
 ```
 
-`npm run preview` serves the built app and the same `/api` routes, so keys stay on the server. Uploading the `dist/` folder to a static host by itself will not serve those routes. The production app is deployed on Vercel, which runs the UI and the API functions together. `npm run build` writes `api/news.js`, `api/summarise.js`, `api/deep-dive.js`, and `api/health.js`, and those files are committed so Vercel can route `/api`. On Vercel, set `CURRENTS_API_KEY` and `GEMINI_API_KEY`. Names that start with `VITE_` are ignored.
+`npm run preview` serves the built app and the same `/api` routes, so keys stay on the server. Uploading the `dist/` folder to a static host by itself will not serve those routes. The production app is deployed on Vercel, which runs the UI and the API functions together. `npm run build` writes `api/news.js`, `api/summarise.js`, `api/deep-dive.js`, `api/health.js`, `api/shelf.js`, and `api/auth/[...all].js`, and those files are committed so Vercel can route `/api`. On Vercel, set `CURRENTS_API_KEY`, `GEMINI_API_KEY`, `DATABASE_URL`, and `BETTER_AUTH_SECRET`. Names that start with `VITE_` are ignored. `vercel.json` rewrites page addresses such as `/sign-in` to `index.html` and leaves `/api` alone.
 
 > See [Known Limitations](#-known-limitations) before deploying.
 
@@ -167,6 +181,15 @@ npm run preview
 ### Flow overview
 
 ```
+Open the app
+       │
+       ▼
+/sign-in or /sign-up            ← Better Auth, session cookie
+       │
+       ▼
+Load the account shelf          ← POST /api/shelf copies this browser once
+       │
+       ▼
 User selects topics, window, language, and country
        │
        ▼
@@ -188,15 +211,17 @@ Build Digest object             ← typed, scored, sorted by relevance
 Local view                      ← hide sources, cap three per publisher,
        │                         ← search, mark New
        ▼
-Render + persist to             ← sessionStorage for refresh survival
-sessionStorage
+Render + persist                ← sessionStorage keeps the open briefing
+       │                         ← the shelf is saved back to the account
 ```
 
 Articles start in **relevance score** order, highest first. Currents supplies a pool for the window you picked (today, 3 days, or 7 days). Gemini scores that pool from 0 to 100. **Hide source** removes that publisher from the page without changing the stored scores. Click **Show {publisher}** above the briefing to put those stories back. A newer story does not jump ahead of a more important one.
 
 ### Key architectural decisions
 
-**API keys stay on the server** — the browser calls `/api/news`, `/api/summarise`, and `/api/deep-dive`. Locally, `vite-api-plugin.ts` handles those routes during `npm run dev` and `npm run preview`. In production, Vercel runs the same handlers from `server/routes/` as functions. See [ADR-008](./DECISIONS.md) and [ADR-010](./DECISIONS.md).
+**API keys stay on the server** — the browser calls `/api/news`, `/api/summarise`, `/api/deep-dive`, `/api/shelf`, and `/api/auth`. Locally, `vite-api-plugin.ts` handles those routes during `npm run dev` and `npm run preview`. In production, Vercel runs the same handlers from `server/routes/` as functions. See [ADR-008](./DECISIONS.md) and [ADR-010](./DECISIONS.md).
+
+**The shelf follows the account** — bookmarks, custom topics, layout, and reader choices are one row in Postgres, scoped to the signed-in user. The open briefing stays in `sessionStorage`. The speech voice stays in `localStorage`.
 
 **Domain types first** — `src/domain/index.ts` was the first file written. All adapters, hooks, and components import from it. TypeScript enforces correctness across every layer — four agent mistakes were caught at compile time rather than runtime because of this.
 
@@ -220,10 +245,12 @@ news-digest/
 ├── .env.example            # Environment variable template
 ├── .env.local              # Your real keys — never committed
 ├── vite.config.ts          # Vite config (no test config — see vitest.config.ts)
-├── vite-api-plugin.ts      # Local server routes for Currents, Gemini summary, and deep dive
-├── vercel.json             # Vite build settings and security response headers
+├── vite-api-plugin.ts      # Local server routes for news, summaries, auth, and the shelf
+├── vercel.json             # Vite build, security headers, and the sign-in page rewrite
 ├── scripts/bundle-api.mjs  # Bundles server/routes into api/*.js, which are committed for Vercel
-├── server/routes/          # Vercel function sources for /api/news, /api/summarise, /api/deep-dive
+├── scripts/migrate-auth.mjs # Creates the Better Auth tables and the reader shelf
+├── server/                 # Auth, Neon shelf, and the Vercel route sources
+├── server/routes/          # /api/news, /api/summarise, /api/deep-dive, /api/shelf, /api/auth
 ├── vitest.config.ts        # Vitest config (separate from Vite in this setup)
 ├── tsconfig.json
 │
@@ -237,9 +264,11 @@ news-digest/
     │   ├── GeminiAdapter.ts        # Calls /api/summarise and /api/deep-dive
     │   └── GeminiAdapter.test.ts
     │
+    ├── auth-client.ts              # Same-origin Better Auth client
     ├── hooks/
     │   ├── useTopics.ts            # Topic toggle, Add Topic, and last-active guard
     │   ├── useDigest.ts            # Orchestrates the full fetch → summarise flow
+    │   ├── useAccountSync.ts       # Loads the shelf after sign-in and saves changes
     │   ├── useDeepDive.ts          # On-demand ELI5, counter, and impact answers
     │   ├── useAudioBriefing.ts     # Web Speech playback, speed, and voice
     │   └── useNewsprintColumns.ts  # Column count for the newsprint layout
@@ -248,6 +277,10 @@ news-digest/
     │   └── digestStore.ts          # Zustand store — topics, digest, bookmarks, preferences
     │
     ├── components/
+    │   ├── AuthGate/               # /sign-in and /sign-up
+    │   ├── AccountBar/             # Signed-in email and Sign out
+    │   ├── Button/                 # Shared pill button and busy spinner
+    │   ├── Spinner/                # Amber loading mark
     │   ├── TopicSelector/          # Built-in chips and the + Add Topic control
     │   ├── BriefingControls/       # Window, language, country, search, hidden sources
     │   ├── DigestHeader/           # Date, audio, copy/share/email/print, saved shelf, refresh
@@ -272,13 +305,14 @@ news-digest/
     │   ├── mapCurrentsNews.ts      # Maps Currents search results to Article fields
     │   ├── presentStories.ts       # Search, source cap, local ranking, story clusters
     │   ├── readerPreferences.ts    # Window, language, sources, audio, previous URLs
+    │   └── accountShelf.ts         # Account shelf shape and the one-time local copy
     │   ├── geminiModel.ts          # Pinned model name and outbound timeouts
     │   └── relevanceScore.ts       # Clamps a model score to 0–100
     │
     ├── ErrorBoundary.tsx
     ├── App.tsx
-    ├── main.tsx
-    └── index.css                   # Contains only: @import "tailwindcss"
+    ├── main.tsx                    # Browser router around the app
+    └── index.css                   # Tailwind plus the pointer cursor on buttons
 ```
 
 ---
@@ -321,7 +355,7 @@ Each session was followed by a commit tagged `[gemini-cli]`. The full prompt use
 ### The API runs on the server, not in the browser
 `CURRENTS_API_KEY` and `GEMINI_API_KEY` are read by the server. They are not bundled into client JavaScript. Names that start with `VITE_` are ignored, because Vite can inline any `VITE_` value that client code references.
 
-A static host that only serves `dist/` has no `/api` routes. Use `npm run preview`, or deploy to Vercel with the bundled files in `api/` so `/api/news`, `/api/summarise`, `/api/deep-dive`, and `/api/health` are served with the UI. The live deployment is [compilednews.vercel.app](https://compilednews.vercel.app).
+A static host that only serves `dist/` has no `/api` routes. Use `npm run preview`, or deploy to Vercel with the bundled files in `api/` so `/api/news`, `/api/summarise`, `/api/deep-dive`, `/api/health`, `/api/shelf`, and `/api/auth` are served with the UI. The live deployment is [compilednews.vercel.app](https://compilednews.vercel.app). `/sign-in` and `/sign-up` need the rewrite in `vercel.json`, or a refresh of those addresses will 404.
 
 `GET /api/health` returns `{ "status": "ok" }` when both keys are present and `{ "status": "not_configured" }` when they are not. It does not call Currents or Gemini, and it does not name the missing key.
 
@@ -354,17 +388,22 @@ Currents requires attribution and a link to the original publisher. Do not store
 ### Gemini free tier by region
 The Gemini API free tier is not uniformly available in all regions. If you receive a `limit: 0` quota error, link a billing account to your Google Cloud project — you will not be charged within free tier usage limits, but the billing link is required to unlock the quota in some regions.
 
-### sessionStorage scope
-The digest cache is stored in `sessionStorage`, which clears when the browser tab is closed. This is intentional for demo freshness. These stay in `localStorage` and survive a closed tab:
+### What is remembered
+The open briefing is stored in `sessionStorage` and clears when the tab closes. After sign-in, the account keeps:
 
 - custom topics from **+ Add Topic**
 - saved stories
 - the Classic or Newsprint layout
 - the time window, language, country, and hidden publishers
-- audio speed, voice, and Top 5 or Full page
+- audio speed and Top 5 or Full page
 - the URLs from the previous page-1 briefing, used for the **New** marker
 
+The speech voice stays in `localStorage` on this computer. An older local shelf is copied into the account on the first sign-in from that browser, and later sign-ins do not overwrite the account with it.
+
 Changing the window, language, or country does not reload the briefing by itself. Compile or refresh to apply them. Search, hide source, and the saved shelf change only what is on screen.
+
+### Accounts
+Sign-in and sign-up need `DATABASE_URL` and `BETTER_AUTH_SECRET`, and `npm run migrate` must have created the tables. The session cookie is HttpOnly and stays on this site. Email addresses are not verified, and there is no mailed password reset. Sign-up, sign-in, and shelf saves are limited per minute on the server.
 
 ---
 
@@ -396,3 +435,5 @@ MIT — see [`LICENSE`](./LICENSE) for details.
 - [Google Gemini](https://ai.google.dev) — AI summarisation
 - [React](https://react.dev) + [TypeScript](https://typescriptlang.org) + [Vite](https://vitejs.dev)
 - [Tailwind CSS v4](https://tailwindcss.com) + [Zustand](https://zustand-demo.pmnd.rs)
+- [Better Auth](https://www.better-auth.com) + [Neon](https://neon.tech) on Vercel
+- [React Router](https://reactrouter.com)

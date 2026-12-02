@@ -1,5 +1,6 @@
 import type { Digest } from '../../domain/index';
 import { isProviderLimitMessage } from '../../utils/userFacingError';
+import { Spinner } from '../Spinner/Spinner';
 
 interface StatusBannerProps {
   status: Digest['status'];
@@ -45,9 +46,9 @@ export function StatusBanner({ status, error }: StatusBannerProps) {
       : 'Gemini is reading and ranking your articles...';
 
   return (
-    <div className="my-4 flex items-center gap-3 p-4 rounded-lg bg-violet-50 border border-violet-100 text-violet-800 text-sm">
-      <div className="w-4 h-4 border-2 border-violet-400 border-t-transparent rounded-full animate-spin" />
-      <p className="font-medium animate-pulse">{message}</p>
+    <div className="my-4 flex items-center gap-3 p-4 rounded-lg bg-amber-50 border border-amber-200 text-gray-800 text-sm">
+      <Spinner />
+      <p className="font-medium">{message}</p>
     </div>
   );
 }

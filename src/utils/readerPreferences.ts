@@ -114,6 +114,22 @@ export function writePreferences(
 }
 
 /**
+ * URLs in this briefing that were not in the previous one.
+ * An empty previous list marks nothing, so the first briefing is not all "new".
+ *
+ * @param urls - Article URLs in the briefing just compiled.
+ * @param previous - URLs stored from the last page-1 briefing.
+ * @returns URLs that are new since the previous compile.
+ */
+export function freshBriefingUrls(urls: readonly string[], previous: readonly string[]): string[] {
+  if (previous.length === 0) {
+    return [];
+  }
+  const known = new Set(previous);
+  return urls.filter((url) => !known.has(url));
+}
+
+/**
  * Marks URLs that were not in the previous page-1 briefing, then stores this list.
  * The first briefing marks nothing, so every story is not labelled new.
  *

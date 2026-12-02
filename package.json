@@ -11,12 +11,17 @@
     "build": "tsc -b && vite build && node scripts/bundle-api.mjs",
     "lint": "eslint .",
     "preview": "node scripts/with-system-ca.mjs ./node_modules/vite/bin/vite.js preview",
-    "test": "vitest"
+    "test": "vitest",
+    "migrate": "node scripts/migrate-auth.mjs"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
+    "@neondatabase/serverless": "^1.2.2",
+    "better-auth": "^1.7.29",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
+    "react-router": "^8.5.3",
+    "ws": "^8.23.1",
     "zustand": "^5.0.13"
   },
   "devDependencies": {
@@ -28,6 +33,7 @@
     "@types/node": "^24.12.2",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
+    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.0.1",
     "esbuild": "^0.28.2",
     "eslint": "^10.2.1",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanTopicLabel, readPreferences, rememberBriefingUrls, toggleNamedSource } from './readerPreferences';
+import { cleanTopicLabel, freshBriefingUrls, readPreferences, rememberBriefingUrls, toggleNamedSource } from './readerPreferences';
 
 function memory() {
   const values = new Map<string, string>();
@@ -26,6 +26,13 @@ describe('readerPreferences', () => {
     expect(prefs.language).toBe('en');
     expect(prefs.country).toBe('nz');
     expect(prefs.audioScope).toBe('full');
+  });
+
+  it('marks nothing when there is no previous briefing', () => {
+    expect(freshBriefingUrls(['https://example.com/a'], [])).toEqual([]);
+    expect(freshBriefingUrls(['https://example.com/b'], ['https://example.com/a'])).toEqual([
+      'https://example.com/b',
+    ]);
   });
 
   it('marks only URLs that were absent from the previous briefing', () => {

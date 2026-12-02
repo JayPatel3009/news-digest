@@ -1,9 +1,54 @@
 import type { Plugin, Connect } from 'vite';
 import { loadEnv } from 'vite';
+import { toNodeHandler, fromNodeHeaders } from 'better-auth/node';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { handleAccountRequest } from './server/accountRoute';
+import { getAuth } from './server/auth';
 import { assertServerKeys, handleDeepDive, handleHealth, handleNews, handleSummarise, readServerApiKeys } from './src/server/digestApi';
-import { MAX_BODY_BYTES } from './src/server/requestLimits';
+import { authRateRule } from './src/server/authGate';
+import { allowRequest, MAX_BODY_BYTES, SHELF_MAX_BYTES } from './src/server/requestLimits';
 import { parseNewsPage, parseNewsPageSize } from './src/utils/digestCache';
-import { INVALID_REQUEST_MESSAGE } from './src/utils/userFacingError';
+import { ACCOUNT_RATE_LIMIT_MESSAGE, ACCOUNT_UNAVAILABLE_MESSAGE, INVALID_REQUEST_MESSAGE } from './src/utils/userFacingError';
+
+let authNode: ReturnType<typeof toNodeHandler> | null = null;
+
+/**
+ * Serves Better Auth on the Vite dev server. The session cookie stays on this origin.
+ *
+ * @param req - Node request.
+ * @param res - Node response.
+ * @param key - Rate-limit bucket.
+ * @param send - JSON error writer used before the auth handler starts.
+ */
+async function serveAuth(
+  req: IncomingMessage,
+  res: ServerResponse,
+  key: string,
+  send: (result: { status: number; body: unknown }) => void,
+): Promise<void> {
+  const auth = getAuth();
+  if (!auth) {
+    send({ status: 503, body: { message: ACCOUNT_UNAVAILABLE_MESSAGE } });
+    return;
+  }
+  const url = new URL(req.url || '/', 'http://localhost');
+  const rule = authRateRule(url.pathname, req.method ?? 'GET');
+  if (rule && !allowRequest(`${rule.bucket}:${key}`, rule.limit)) {
+    send({ status: 429, body: { message: ACCOUNT_RATE_LIMIT_MESSAGE } });
+    return;
+  }
+  if (!authNode) {
+    authNode = toNodeHandler(auth);
+  }
+  try {
+    await authNode(req, res);
+  } catch (error) {
+    console.error('auth request failed', error instanceof Error ? error.name : 'error');
+    if (!res.headersSent) {
+      send({ status: 503, body: { message: ACCOUNT_UNAVAILABLE_MESSAGE } });
+    }
+  }
+}
 
 function clientKey(req: Connect.IncomingMessage): string {
   const forwarded = req.headers['x-forwarded-for'];
@@ -17,6 +62,7 @@ function clientKey(req: Connect.IncomingMessage): string {
 function readJsonBody(
   req: Connect.IncomingMessage,
   onBody: (body: unknown, rejected?: boolean) => void | Promise<void>,
+  maxBytes = MAX_BODY_BYTES,
 ): void {
   let bodyStr = '';
   let rejected = false;
@@ -25,7 +71,7 @@ function readJsonBody(
       return;
     }
     bodyStr += chunk.toString();
-    if (bodyStr.length > MAX_BODY_BYTES) {
+    if (bodyStr.length > maxBytes) {
       rejected = true;
       void onBody(undefined, true);
     }
@@ -59,6 +105,11 @@ export function apiPlugin(): Plugin {
     const keys = readServerApiKeys([env, process.env]);
     currentsApiKey = keys.currentsApiKey;
     geminiApiKey = keys.geminiApiKey;
+    for (const name of ['DATABASE_URL', 'BETTER_AUTH_SECRET'] as const) {
+      if (env[name] && !process.env[name]) {
+        process.env[name] = env[name];
+      }
+    }
     return keys;
   };
 
@@ -78,6 +129,31 @@ export function apiPlugin(): Plugin {
 
     if (url.pathname === '/api/health' && req.method === 'GET') {
       send(handleHealth({ currentsApiKey, geminiApiKey }));
+      return;
+    }
+
+    if (url.pathname === '/api/auth' || url.pathname.startsWith('/api/auth/')) {
+      void serveAuth(req, res, key, send);
+      return;
+    }
+
+    if (url.pathname === '/api/shelf') {
+      const method = req.method ?? 'GET';
+      if (method !== 'GET' && method !== 'PUT' && method !== 'POST') {
+        send({ status: 405, body: { message: 'Method not allowed' } });
+        return;
+      }
+      if (method === 'GET') {
+        void handleAccountRequest(method, fromNodeHeaders(req.headers), undefined, key).then(send);
+        return;
+      }
+      readJsonBody(req, (body, rejected) => {
+        if (rejected) {
+          send({ status: 400, body: { message: INVALID_REQUEST_MESSAGE } });
+          return;
+        }
+        void handleAccountRequest(method, fromNodeHeaders(req.headers), body, key).then(send);
+      }, SHELF_MAX_BYTES);
       return;
     }
 
