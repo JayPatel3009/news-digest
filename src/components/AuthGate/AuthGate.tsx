@@ -49,7 +49,10 @@ export function AuthGate({ mode }: AuthGateProps) {
         ? await authClient.signUp.email({ email, password, name: name.trim() || email })
         : await authClient.signIn.email({ email, password });
       if (result.error) {
-        setError(isSignUp ? 'Could not create that account.' : 'Those details were not accepted.');
+        const status = result.error.status;
+        setError(status === 404 || (typeof status === 'number' && status >= 500)
+          ? 'Accounts are not available right now.'
+          : isSignUp ? 'Could not create that account.' : 'Those details were not accepted.');
         setBusy(false);
       }
     } catch {

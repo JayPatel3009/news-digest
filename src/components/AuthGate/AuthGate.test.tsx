@@ -64,6 +64,15 @@ describe('AuthGate', () => {
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in');
   });
 
+  it('says the account service failed when the sign-in route is missing', async () => {
+    auth.signIn.mockResolvedValue({ error: { message: 'not found', status: 404 } });
+    renderGate('sign-in');
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'reader@example.com' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'long-password' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText('Accounts are not available right now.')).toBeInTheDocument();
+  });
+
   it('keeps the reader on the page when sign-in is rejected', async () => {
     auth.signIn.mockResolvedValue({ error: { message: 'nope' } });
     renderGate('sign-in');

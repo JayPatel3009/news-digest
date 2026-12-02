@@ -480,15 +480,15 @@ async function handleAccountRequest(method, headers, body, clientKey) {
   if (!store) {
     return { status: 503, body: { message: ACCOUNT_UNAVAILABLE_MESSAGE } };
   }
-  let userId = "";
+  let userId;
   try {
-    userId = await sessionUserId(headers) ?? "";
+    userId = await sessionUserId(headers);
   } catch (error) {
     console.error("session lookup failed", error instanceof Error ? error.name : "error");
     return { status: 503, body: { message: ACCOUNT_UNAVAILABLE_MESSAGE } };
   }
   try {
-    return await handleShelfHttp(method, userId, body, store);
+    return await handleShelfHttp(method, userId ?? "", body, store);
   } catch (error) {
     console.error("shelf request failed", error instanceof Error ? error.name : "error");
     return { status: 503, body: { message: ACCOUNT_UNAVAILABLE_MESSAGE } };

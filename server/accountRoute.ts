@@ -7,6 +7,7 @@ import {
   ACCOUNT_UNAVAILABLE_MESSAGE,
 } from '../src/utils/userFacingError';
 import { getAuth } from './auth';
+import { authRequestUrl } from '../src/server/authRequest';
 import { neonShelfStore, shelfDatabaseReady } from './neonShelf';
 
 /**
@@ -76,7 +77,7 @@ export async function handleAuthRequest(request: Request, clientKey: string): Pr
   if (!getAuth()) {
     return Response.json({ message: ACCOUNT_UNAVAILABLE_MESSAGE }, { status: 503 });
   }
-  const url = new URL(request.url);
+  const url = new URL(authRequestUrl(request.url, request.headers));
   const rule = authRateRule(url.pathname, request.method);
   if (rule && !allowRequest(`${rule.bucket}:${clientKey}`, rule.limit)) {
     return Response.json({ message: ACCOUNT_RATE_LIMIT_MESSAGE }, { status: 429 });
@@ -86,7 +87,8 @@ export async function handleAuthRequest(request: Request, clientKey: string): Pr
     if (!auth) {
       return Response.json({ message: ACCOUNT_UNAVAILABLE_MESSAGE }, { status: 503 });
     }
-    return await auth.handler(request);
+    const forwarded = url.toString() === request.url ? request : new Request(url, request);
+    return await auth.handler(forwarded);
   } catch (error) {
     console.error('auth request failed', error instanceof Error ? error.name : 'error');
     return Response.json({ message: ACCOUNT_UNAVAILABLE_MESSAGE }, { status: 503 });
