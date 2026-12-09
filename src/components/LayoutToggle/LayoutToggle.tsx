@@ -1,4 +1,5 @@
 import { useDigestStore, type DigestLayout } from '../../store/digestStore';
+import { briefingChoiceClass } from './briefingChoiceClass';
 
 const OPTIONS: { id: DigestLayout; label: string }[] = [
   { id: 'classic', label: 'Classic' },
@@ -13,7 +14,7 @@ export function LayoutToggle() {
   const setLayout = useDigestStore((state) => state.setLayout);
 
   return (
-    <div className="flex items-center justify-center gap-2" role="group" aria-label="Briefing layout">
+    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Briefing layout">
       {OPTIONS.map((option) => {
         const selected = layout === option.id;
         return (
@@ -22,11 +23,7 @@ export function LayoutToggle() {
             type="button"
             aria-pressed={selected}
             onClick={() => setLayout(option.id)}
-            className={`text-xs px-3.5 py-1.5 rounded-full border font-bold cursor-pointer transition-all ${
-              selected
-                ? 'bg-amber-100 border-amber-300 text-amber-900'
-                : 'bg-white border-gray-200 text-gray-700 hover:border-gray-300'
-            }`}
+            className={briefingChoiceClass(selected)}
           >
             {option.label}
           </button>

@@ -9,7 +9,6 @@ import { DigestHeader } from './components/DigestHeader/DigestHeader';
 import { ExecutiveSummary } from './components/ExecutiveSummary/ExecutiveSummary';
 import { ArticleCard } from './components/ArticleCard/ArticleCard';
 import { SavedShelf } from './components/SavedShelf/SavedShelf';
-import { LayoutToggle } from './components/LayoutToggle/LayoutToggle';
 import { Pagination } from './components/Pagination/Pagination';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useNewsprintColumns } from './hooks/useNewsprintColumns';
@@ -170,9 +169,6 @@ function DigestApp() {
           <p className="font-serif italic text-gray-500 text-lg md:text-xl">
             A curated briefing of the world's news, filtered by AI for your interests.
           </p>
-          <div className="no-print">
-            <LayoutToggle />
-          </div>
         </header>
 
         <div className="no-print">

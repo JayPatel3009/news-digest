@@ -40,6 +40,8 @@ describe('ProfilePage', () => {
     expect(screen.getByLabelText('Name')).toHaveValue('Ada');
     expect(screen.getByLabelText('Email')).toHaveValue('reader@example.com');
     expect(screen.getByText('Your focus')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Classic' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Newsprint' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to briefing' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/user-profile');
     expect(screen.getByRole('main').className).toContain('max-w-6xl');

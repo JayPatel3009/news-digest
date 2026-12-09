@@ -56,7 +56,7 @@ This project was built in a single afternoon as a live demo for a presentation o
 - **Deep dives** — **Explain simply**, **Counter-arguments**, or **Strategic impact**. The answer stays on the card until you close it
 - **Audio briefing** — **Listen to Brief** reads the summary through the browser's Web Speech API. Switch between **Top 5** and **Full page**, pick **1x**, **1.25x**, or **1.5x**, and choose a voice the browser offers. Pause, resume, and stop are on the same control
 - **Copy, share, email, and print** — **Copy Brief** puts Markdown on the clipboard, **Share** opens the browser share sheet, **Email** copies a plain-text version, and **Print** uses the browser print dialog with the controls hidden
-- **Layouts** — **Classic** is the stacked list. **Newsprint** is the wider newspaper layout. The choice is saved on the account
+- **Layouts** — **Classic** and **Newsprint** are on **Profile**, under Appearance. Classic is the stacked list. Newsprint is the wider newspaper layout. The choice is saved on the account
 - **Shared actions** — Sign in, Create account, Profile, Sign out, Compile My Digest, Refresh Briefing, and Previous/Next use one pill button. The fill is gray, the hover is amber, and the cursor is a pointer. A busy action shows the amber spinner and ignores another click
 - **Pages** — **Previous** and **Next** move through up to five pages. A page you already opened in this tab is reused from the session cache
 - **Refresh** — **Refresh Briefing** compiles again for the topics, window, language, and country you have selected
@@ -405,7 +405,7 @@ The open briefing is stored in `sessionStorage` and clears when the tab closes. 
 - which built-in topics are selected
 - custom topics from **+ Add Topic**
 - saved stories
-- the Classic or Newsprint layout
+- the Classic or Newsprint layout, chosen on Profile
 - appearance: **Light**, **Dark**, or **Match system**
 - the time window, language, country, and hidden publishers
 - audio speed and Top 5 or Full page
