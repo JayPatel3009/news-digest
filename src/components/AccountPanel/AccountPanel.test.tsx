@@ -125,6 +125,8 @@ describe('AccountPanel', () => {
     expect(useDigestStore.getState().theme).toBe('dark');
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(screen.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Dark' }).className).toContain('bg-amber-100');
+    expect(screen.getByRole('button', { name: 'Light' }).className).not.toContain('bg-amber-100');
 
     fireEvent.click(screen.getByRole('button', { name: 'Finance' }));
     fireEvent.click(screen.getByRole('button', { name: 'Technology' }));

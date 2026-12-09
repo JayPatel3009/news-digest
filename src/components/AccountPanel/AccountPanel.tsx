@@ -7,6 +7,7 @@ import { cleanDisplayName, passwordLengthMessage } from '../../utils/accountProf
 import { ACCOUNT_RATE_LIMIT_MESSAGE, ACCOUNT_UNAVAILABLE_MESSAGE } from '../../utils/userFacingError';
 import type { ThemeChoice } from '../../utils/readerPreferences';
 import { Button } from '../Button/Button';
+import { briefingChoiceClass, LayoutToggle } from '../LayoutToggle/LayoutToggle';
 
 interface AccountPanelProps {
   /** Email on the signed-in session. It cannot be edited here. */
@@ -200,20 +201,27 @@ export function AccountPanel({ email, initialName, signingOut, onSignOut }: Acco
         {nameError && <p className="text-sm text-red-700" role="alert">{nameError}</p>}
       </form>
 
-      <fieldset className="space-y-3">
+      <fieldset className="space-y-4">
         <legend className={labelClass}>Appearance</legend>
         <div className="flex flex-wrap gap-2">
-          {THEME_CHOICES.map((choice) => (
-            <Button
-              key={choice.id}
-              variant="quiet"
-              aria-pressed={theme === choice.id}
-              className={theme === choice.id ? 'ring-2 ring-amber-500' : ''}
-              onClick={() => setTheme(choice.id)}
-            >
-              {choice.label}
-            </Button>
-          ))}
+          {THEME_CHOICES.map((choice) => {
+            const selected = theme === choice.id;
+            return (
+              <button
+                key={choice.id}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setTheme(choice.id)}
+                className={briefingChoiceClass(selected)}
+              >
+                {choice.label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="space-y-3">
+          <p className={labelClass}>Layout</p>
+          <LayoutToggle />
         </div>
       </fieldset>
 
@@ -223,16 +231,18 @@ export function AccountPanel({ email, initialName, signingOut, onSignOut }: Acco
           {builtins.map((topic) => {
             const lastActive = isLastActive(topic.id);
             return (
-              <Button
+              <button
                 key={topic.id}
-                variant="quiet"
+                type="button"
                 aria-pressed={topic.isActive}
+                aria-label={topic.label}
                 disabled={lastActive}
-                className={topic.isActive ? 'ring-2 ring-amber-500' : ''}
                 onClick={() => toggleTopic(topic.id)}
+                className={briefingChoiceClass(topic.isActive, lastActive)}
               >
                 {topic.label}
-              </Button>
+                {topic.isActive && <span className="ml-1.5 opacity-70" aria-hidden="true">✕</span>}
+              </button>
             );
           })}
         </div>
