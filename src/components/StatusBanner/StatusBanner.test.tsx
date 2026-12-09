@@ -16,6 +16,7 @@ describe('StatusBanner', () => {
     const message = screen.getByText(/Fetching headlines/i);
     expect(message).toBeInTheDocument();
     expect(message.parentElement?.className).toContain('bg-amber-50');
+    expect(message.parentElement?.className).toContain('text-status-ink');
     expect(message.parentElement?.className).not.toContain('violet');
     expect(message.parentElement?.querySelector('[data-spinner]')).toBeTruthy();
   });

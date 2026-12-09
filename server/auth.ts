@@ -26,6 +26,11 @@ function authConfig(database: Pool): Parameters<typeof betterAuth>[0] {
       minPasswordLength: 8,
       maxPasswordLength: 128,
     },
+    user: {
+      deleteUser: {
+        enabled: true,
+      },
+    },
     session: {
       cookieCache: { enabled: true, maxAge: 5 * 60 },
     },
@@ -43,6 +48,8 @@ function authConfig(database: Pool): Parameters<typeof betterAuth>[0] {
       customRules: {
         '/sign-in/email': { window: 60, max: 10 },
         '/sign-up/email': { window: 60, max: 5 },
+        '/change-password': { window: 60, max: 5 },
+        '/delete-user': { window: 60, max: 5 },
       },
     },
     advanced: {

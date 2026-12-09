@@ -5,12 +5,38 @@
   --font-sans: "Inter", system-ui, sans-serif;
   --color-brand-primary: #1a1a1a;
   --color-brand-accent: #f59e0b;
+  --color-paper: #fafaf9;
+  /* Stays dark. The loading bar keeps a light amber fill in both themes. */
+  --color-status-ink: #1c1917;
 }
 
 :root {
-  background-color: #fafaf9;
-  color: #1a1a1a;
+  background-color: var(--color-paper);
+  color: var(--color-gray-900);
+  color-scheme: light;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Dark mode remaps the existing gray and white utilities. Components keep their Tailwind classes. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: #141210;
+  --color-white: #1c1917;
+  --color-black: #fafaf9;
+  --color-gray-50: #1c1917;
+  --color-gray-100: #292524;
+  --color-gray-200: #44403c;
+  --color-gray-300: #57534e;
+  --color-gray-400: #a8a29e;
+  --color-gray-500: #d6d3d1;
+  --color-gray-600: #e7e5e4;
+  --color-gray-700: #f5f5f4;
+  --color-gray-800: #fafaf9;
+  --color-gray-900: #fafaf9;
+  --color-stone-300: #44403c;
+  --color-brand-primary: #fafaf9;
+  background-color: var(--color-paper);
+  color: var(--color-gray-900);
 }
 
 body {
@@ -37,11 +63,11 @@ h1, h2, h3, .font-serif {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #e5e7eb;
+  background: var(--color-gray-200);
   border-radius: 10px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #d1d5db;
+  background: var(--color-gray-300);
 }
 
 @keyframes fadeIn {
@@ -77,12 +103,33 @@ h1, h2, h3, .font-serif {
 }
 
 @media print {
+  :root,
+  :root[data-theme="dark"] {
+    color-scheme: light;
+    --color-paper: #fafaf9;
+    --color-white: #fff;
+    --color-black: #000;
+    --color-gray-50: #f9fafb;
+    --color-gray-100: #f3f4f6;
+    --color-gray-200: #e5e7eb;
+    --color-gray-300: #d1d5db;
+    --color-gray-400: #9ca3af;
+    --color-gray-500: #6b7280;
+    --color-gray-600: #4b5563;
+    --color-gray-700: #374151;
+    --color-gray-800: #1f2937;
+    --color-gray-900: #111827;
+    --color-stone-300: #d6d3d1;
+    --color-brand-primary: #1a1a1a;
+  }
+
   .no-print {
     display: none !important;
   }
 
   body {
     background: white;
+    color: black;
   }
 
   a {
@@ -97,7 +144,7 @@ h1, h2, h3, .font-serif {
   width: 100%;
   margin: 0;
   padding: 0.7rem 0 0.75rem;
-  border-bottom: 1px solid #d6d3d1;
+  border-bottom: 1px solid var(--color-gray-200);
 }
 
 .newsprint-lead {
@@ -105,5 +152,5 @@ h1, h2, h3, .font-serif {
   width: 100%;
   margin: 0 0 0.75rem;
   padding: 0 0 1rem;
-  border-bottom: 3px double #1c1917;
+  border-bottom: 3px double var(--color-gray-900);
 }

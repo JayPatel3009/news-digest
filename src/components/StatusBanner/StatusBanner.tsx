@@ -46,7 +46,7 @@ export function StatusBanner({ status, error }: StatusBannerProps) {
       : 'Gemini is reading and ranking your articles...';
 
   return (
-    <div className="my-4 flex items-center gap-3 p-4 rounded-lg bg-amber-50 border border-amber-200 text-gray-800 text-sm">
+    <div className="my-4 flex items-center gap-3 p-4 rounded-lg bg-amber-50 border border-amber-200 text-status-ink text-sm">
       <Spinner />
       <p className="font-medium">{message}</p>
     </div>

@@ -48,6 +48,10 @@ export interface SyncedPreferences {
   audioRate: number;
   /** Whether audio reads five stories or the whole page. */
   audioScope: ReaderPreferences['audioScope'];
+  /** Page appearance. */
+  theme: ReaderPreferences['theme'];
+  /** Built-in topics that are selected. */
+  activeBuiltinIds: string[];
 }
 
 /**
@@ -98,6 +102,8 @@ export function syncedPreferences(preferences: ReaderPreferences): SyncedPrefere
     mutedSources: preferences.mutedSources,
     audioRate: preferences.audioRate,
     audioScope: preferences.audioScope,
+    theme: preferences.theme,
+    activeBuiltinIds: preferences.activeBuiltinIds,
   };
 }
 
@@ -232,6 +238,7 @@ export function shelfFromState(state: {
   mutedSources: string[];
   audioRate: number;
   audioScope: ReaderPreferences['audioScope'];
+  theme: ReaderPreferences['theme'];
 }): AccountShelf {
   return {
     preferences: {
@@ -241,6 +248,10 @@ export function shelfFromState(state: {
       mutedSources: state.mutedSources,
       audioRate: state.audioRate,
       audioScope: state.audioScope,
+      theme: state.theme,
+      activeBuiltinIds: state.topics
+        .filter((topic) => !topic.isCustom && topic.isActive)
+        .map((topic) => topic.id),
     },
     customTopics: state.topics.filter((topic) => topic.isCustom),
     bookmarks: state.bookmarks,

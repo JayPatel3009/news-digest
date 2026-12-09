@@ -14,23 +14,23 @@ This project was built in a single afternoon as a live demo for a presentation o
 ┌─────────────────────────────────────────────────────┐
 │  Daily Digest          Monday, 10 May 2026          │
 │                                                     │
-│  Topics:  [Technology ×]  [AI ×]                   │
+│  Topics:  [Technology ×]  [AI ×]                    │
 │                                         [Refresh]   │
 ├─────────────────────────────────────────────────────┤
-│  ┌─────────────────────────────────────────────┐   │
-│  │  Executive Summary                          │   │
-│  │  AI is reshaping software development       │   │
-│  │  faster than expected, with major releases  │   │
-│  │  from Google, OpenAI and Anthropic...       │   │
-│  └─────────────────────────────────────────────┘   │
+│  ┌─────────────────────────────────────────────┐    │
+│  │  Executive Summary                          │    │
+│  │  AI is reshaping software development       │    │
+│  │  faster than expected, with major releases  │    │
+│  │  from Google, OpenAI and Anthropic...       │    │
+│  └─────────────────────────────────────────────┘    │
 │                                                     │
-│  AI reshapes software development         90%      │
-│  ████████████████████░░░░  BBC News · 2h ago       │
-│  AI Insight: Signals a fundamental shift...        │
+│  AI reshapes software development         90%       │
+│  ████████████████████░░░░  BBC News · 2h ago        │
+│  AI Insight: Signals a fundamental shift...         │
 │                                                     │
-│  Google releases Gemini 2.5 Flash         85%      │
-│  ████████████████░░░░░░░░  TechCrunch · 3h ago     │
-│  AI Insight: The most capable model yet...         │
+│  Google releases Gemini 2.5 Flash         85%       │
+│  ████████████████░░░░░░░░  TechCrunch · 3h ago      │
+│  AI Insight: The most capable model yet...          │
 └─────────────────────────────────────────────────────┘
 ```
 
@@ -353,6 +353,7 @@ Each session was followed by a commit tagged `[gemini-cli]`. The full prompt use
 ## ⚠️ Known Limitations
 
 ### The API runs on the server, not in the browser
+
 `CURRENTS_API_KEY` and `GEMINI_API_KEY` are read by the server. They are not bundled into client JavaScript. Names that start with `VITE_` are ignored, because Vite can inline any `VITE_` value that client code references.
 
 A static host that only serves `dist/` has no `/api` routes. Use `npm run preview`, or deploy to Vercel with the bundled files in `api/` so `/api/news`, `/api/summarise`, `/api/deep-dive`, `/api/health`, `/api/shelf`, and `/api/auth` are served with the UI. The live deployment is [compilednews.vercel.app](https://compilednews.vercel.app). `/sign-in` and `/sign-up` need the rewrite in `vercel.json`, or a refresh of those addresses will 404.
@@ -360,6 +361,7 @@ A static host that only serves `dist/` has no `/api` routes. Use `npm run previe
 `GET /api/health` returns `{ "status": "ok" }` when both keys are present and `{ "status": "not_configured" }` when they are not. It does not call Currents or Gemini, and it does not name the missing key.
 
 ### Rate limits
+
 The three briefing routes are an open proxy to paid quotas. Each server instance keeps a short per-IP limit and a five-minute cache of Currents pages. That cache does not survive a new instance.
 
 On Vercel, add a firewall rate limit as well. `vercel.json` can deny or challenge traffic, but a `rate_limit` action is staged with the CLI. From the linked project:
@@ -381,14 +383,17 @@ Start with `--rate-limit-action log` if you want to watch real traffic before re
 Each API response is a one-line JSON log with the route, status, latency, and counts. The log does not include the query, the article text, or the keys.
 
 ### Currents free tier
+
 The free plan allows 250 requests per day, 20 results per request, and a 7-day search window. This app asks for up to 10 articles per topic. **Today**, **3 days**, and **7 days** all stay inside that window. Language and country are sent with the news request. Exceeding the daily cap returns HTTP 429.
 
 Currents requires attribution and a link to the original publisher. Do not store a permanent archive of article text. Customer-facing AI summaries may need separate permission from Currents.
 
 ### Gemini free tier by region
+
 The Gemini API free tier is not uniformly available in all regions. If you receive a `limit: 0` quota error, link a billing account to your Google Cloud project — you will not be charged within free tier usage limits, but the billing link is required to unlock the quota in some regions.
 
 ### What is remembered
+
 The open briefing is stored in `sessionStorage` and clears when the tab closes. After sign-in, the account keeps:
 
 - custom topics from **+ Add Topic**
@@ -403,6 +408,7 @@ The speech voice stays in `localStorage` on this computer. An older local shelf 
 Changing the window, language, or country does not reload the briefing by itself. Compile or refresh to apply them. Search, hide source, and the saved shelf change only what is on screen.
 
 ### Accounts
+
 Sign-in and sign-up need `DATABASE_URL` and `BETTER_AUTH_SECRET`, and `npm run migrate` must have created the tables. The session cookie is HttpOnly and stays on this site. Email addresses are not verified, and there is no mailed password reset. Sign-up, sign-in, and shelf saves are limited per minute on the server.
 
 ---
@@ -412,6 +418,7 @@ Sign-in and sign-up need `DATABASE_URL` and `BETTER_AUTH_SECRET`, and `npm run m
 This application was built using **Gemini CLI** as the coding agent and a structured multi-agent workflow documented in the workspace files above.
 
 **Build stats:**
+
 - Total build time: 3 hours 37 minutes (including 38 minutes of environment setup)
 - Lines written by agents: ~1,250
 - Lines written personally: 47

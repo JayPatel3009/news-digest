@@ -169,7 +169,7 @@ export function ArticleCard({
                 <button
                   type="button"
                   onClick={close}
-                  className="absolute top-2 right-2 text-gray-400 hover:text-gray-700 text-xs px-1 cursor-pointer"
+                  className="absolute top-2 right-2 text-status-ink/70 hover:text-status-ink text-xs px-1 cursor-pointer"
                   aria-label="Close deep dive"
                 >
                   ✕
@@ -182,7 +182,7 @@ export function ArticleCard({
                 ) : error ? (
                   <p className="text-red-700 py-1">{error}</p>
                 ) : (
-                  <p className="text-gray-800 pr-5 py-0.5">
+                  <p className="text-status-ink pr-5 py-0.5">
                     {answers[activeQuestion]}
                   </p>
                 )}

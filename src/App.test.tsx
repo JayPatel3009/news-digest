@@ -5,7 +5,7 @@ import AppWithErrorBoundary from './App';
 
 const auth = vi.hoisted(() => ({
   session: {
-    data: null as { user: { id: string; email: string } } | null,
+    data: null as { user: { id: string; email: string; name?: string } } | null,
     isPending: false,
   },
 }));
@@ -69,7 +69,8 @@ describe('App access', () => {
     renderAt('/');
     expect(screen.getByText(/Your Focus/i)).toBeInTheDocument();
     expect(screen.queryByText(/open your briefing/i)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/user-profile');
+    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
   });
 
   it('sends a signed-in reader away from the sign-in page', () => {
@@ -77,6 +78,22 @@ describe('App access', () => {
     renderAt('/sign-in');
     expect(screen.getByText(/Your Focus/i)).toBeInTheDocument();
     expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
+  });
+
+  it('opens profile preferences for a signed-in reader', () => {
+    auth.session.data = { user: { id: 'user-1', email: 'reader@example.com', name: 'Ada' } };
+    renderAt('/user-profile');
+    expect(screen.getByRole('heading', { name: 'Profile' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveValue('Ada');
+    expect(screen.getByLabelText('Email')).toHaveValue('reader@example.com');
+    expect(screen.getByRole('link', { name: 'Back to briefing' })).toHaveAttribute('href', '/');
+    expect(screen.queryByRole('button', { name: /Compile My Digest/i })).not.toBeInTheDocument();
+  });
+
+  it('sends a signed-out visit to the profile page onto sign-in', () => {
+    renderAt('/user-profile');
+    expect(screen.getByText(/sign in to open your briefing/i)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Profile' })).not.toBeInTheDocument();
   });
 
   it('sends an unknown address to sign-in when signed out', () => {

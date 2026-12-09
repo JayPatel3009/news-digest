@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanTopicLabel, freshBriefingUrls, readPreferences, rememberBriefingUrls, toggleNamedSource } from './readerPreferences';
+import { cleanTopicLabel, freshBriefingUrls, readPreferences, rememberBriefingUrls, resolveTheme, toggleNamedSource } from './readerPreferences';
 
 function memory() {
   const values = new Map<string, string>();
@@ -26,6 +26,23 @@ describe('readerPreferences', () => {
     expect(prefs.language).toBe('en');
     expect(prefs.country).toBe('nz');
     expect(prefs.audioScope).toBe('full');
+    expect(prefs.theme).toBe('light');
+    expect(prefs.activeBuiltinIds).toEqual(['tech', 'ai']);
+  });
+
+  it('keeps a saved theme and an explicit built-in topic list', () => {
+    const storage = {
+      getItem: () => JSON.stringify({
+        theme: 'dark',
+        activeBuiltinIds: ['finance', 'not-a-topic', 'finance'],
+      }),
+    };
+    const prefs = readPreferences(storage);
+    expect(prefs.theme).toBe('dark');
+    expect(prefs.activeBuiltinIds).toEqual(['finance']);
+    expect(resolveTheme('system', true)).toBe('dark');
+    expect(resolveTheme('system', false)).toBe('light');
+    expect(resolveTheme('light', true)).toBe('light');
   });
 
   it('marks nothing when there is no previous briefing', () => {
