@@ -62,7 +62,7 @@ export function AuthGate({ mode }: AuthGateProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[#fafaf9] flex items-center justify-center px-6 py-16">
+    <div className="min-h-screen bg-paper flex items-center justify-center px-6 py-16">
       <div className="w-full max-w-md space-y-10">
         <header className="text-center space-y-4">
           <div className="inline-block px-4 py-1 border-y border-gray-900">

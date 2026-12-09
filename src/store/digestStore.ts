@@ -12,6 +12,8 @@ import {
   type DigestPageCache,
 } from '../utils/digestCache';
 import { EMPTY_PAGE_MESSAGE } from '../utils/userFacingError';
+import { applyDocumentTheme } from '../utils/applyTheme';
+import { topicsFromShelf } from '../utils/builtinTopics';
 import {
   MAX_BOOKMARKS,
   MAX_CUSTOM_TOPICS,
@@ -22,6 +24,7 @@ import {
   toggleNamedSource,
   writePreferences,
   type ReaderPreferences,
+  type ThemeChoice,
 } from '../utils/readerPreferences';
 import {
   parseBookmarks,
@@ -113,6 +116,29 @@ function saveBookmarks(bookmarks: Article[]): void {
   }
 }
 
+/**
+ * Built-in topic ids that are currently selected.
+ *
+ * @param topics - All topics in the store.
+ * @returns Ids for topics that were not added by the reader.
+ */
+function activeBuiltinIds(topics: Topic[]): string[] {
+  return topics.filter((topic) => !topic.isCustom && topic.isActive).map((topic) => topic.id);
+}
+
+/**
+ * Remembers which built-in topics are on, including while the shelf is remote.
+ *
+ * @param topics - All topics in the store.
+ */
+function rememberBuiltinSelection(topics: Topic[]): void {
+  const stored = readPreferences(browserLocal());
+  writePreferences(browserLocal(), {
+    ...stored,
+    activeBuiltinIds: activeBuiltinIds(topics),
+  });
+}
+
 function loadPreviousUrls(): string[] {
   return readLocalShelf(browserLocal()).previousUrls;
 }
@@ -125,6 +151,8 @@ interface DigestState {
   bookmarks: Article[];
   showBookmarksOnly: boolean;
   layout: DigestLayout;
+  /** Light, dark, or match the system. */
+  theme: ThemeChoice;
   pageCache: DigestPageCache;
   currentPage: number;
   pageNotice: string | null;
@@ -153,6 +181,7 @@ interface DigestState {
   setStatus: (status: Digest['status']) => void;
   setError: (error: string | null) => void;
   setLayout: (layout: DigestLayout) => void;
+  setTheme: (theme: ThemeChoice) => void;
   applyPageCache: (cache: DigestPageCache, source: 'network' | 'cache') => void;
   setWindowDays: (windowDays: SearchWindowDays) => void;
   setLanguage: (language: BriefingLanguage) => void;
@@ -167,19 +196,6 @@ interface DigestState {
   setAccountNotice: (accountNotice: string | null) => void;
   reset: () => void;
 }
-
-const DEFAULT_TOPICS: Topic[] = [
-  { id: 'tech', label: 'Technology', query: 'technology', isActive: true },
-  { id: 'ai', label: 'AI', query: 'artificial intelligence', isActive: true },
-  { id: 'finance', label: 'Finance', query: 'business finance economy', isActive: false },
-  { id: 'science', label: 'Science', query: 'science discovery research', isActive: false },
-  { id: 'health', label: 'Health', query: 'health medicine wellness', isActive: false },
-  { id: 'space', label: 'Space', query: 'space exploration astronomy', isActive: false },
-  { id: 'environment', label: 'Climate', query: 'climate change environment', isActive: false },
-  { id: 'politics', label: 'Politics', query: 'world politics government', isActive: false },
-  { id: 'culture', label: 'Culture', query: 'arts culture lifestyle', isActive: false },
-  { id: 'design', label: 'Design', query: 'design architecture creativity', isActive: false },
-];
 
 function browserSession(): Storage | undefined {
   return typeof sessionStorage === 'undefined' ? undefined : sessionStorage;
@@ -238,6 +254,8 @@ function initialPageState(): {
  */
 export const useDigestStore = create<DigestState>((set, get) => {
   const preferences = readPreferences(browserLocal());
+  const { activeBuiltinIds: savedBuiltinIds, ...storedPreferences } = preferences;
+  applyDocumentTheme(preferences.theme);
   const savePreferences = (partial: Partial<ReaderPreferences>) => {
     const current = get();
     const next: ReaderPreferences = {
@@ -248,24 +266,40 @@ export const useDigestStore = create<DigestState>((set, get) => {
       audioRate: current.audioRate,
       audioVoiceURI: current.audioVoiceURI,
       audioScope: current.audioScope,
+      theme: current.theme,
+      activeBuiltinIds: activeBuiltinIds(current.topics),
       ...partial,
     };
     if (persistLocally()) {
       writePreferences(browserLocal(), next);
     } else {
       const stored = readPreferences(browserLocal());
-      writePreferences(browserLocal(), { ...stored, audioVoiceURI: next.audioVoiceURI });
+      writePreferences(browserLocal(), {
+        ...stored,
+        audioVoiceURI: next.audioVoiceURI,
+        theme: next.theme,
+        activeBuiltinIds: next.activeBuiltinIds,
+      });
     }
-    set(partial);
+    const statePartial: Partial<DigestState> = {};
+    if (partial.windowDays !== undefined) statePartial.windowDays = partial.windowDays;
+    if (partial.language !== undefined) statePartial.language = partial.language;
+    if (partial.country !== undefined) statePartial.country = partial.country;
+    if (partial.mutedSources !== undefined) statePartial.mutedSources = partial.mutedSources;
+    if (partial.audioRate !== undefined) statePartial.audioRate = partial.audioRate;
+    if (partial.audioVoiceURI !== undefined) statePartial.audioVoiceURI = partial.audioVoiceURI;
+    if (partial.audioScope !== undefined) statePartial.audioScope = partial.audioScope;
+    if (partial.theme !== undefined) statePartial.theme = partial.theme;
+    set(statePartial);
   };
   return {
-  topics: [...DEFAULT_TOPICS, ...loadCustomTopics()],
+  topics: topicsFromShelf(loadCustomTopics(), savedBuiltinIds),
   ...initialPageState(),
   error: null,
   layout: readLayout(browserLocal()),
   bookmarks: loadBookmarks(),
   showBookmarksOnly: false,
-  ...preferences,
+  ...storedPreferences,
   newArticleUrls: [],
   briefingSearch: '',
   accountMode: 'local',
@@ -274,6 +308,7 @@ export const useDigestStore = create<DigestState>((set, get) => {
 
   setTopics: (topics) => {
     saveCustomTopics(topics);
+    rememberBuiltinSelection(topics);
     set({ topics });
   },
 
@@ -300,6 +335,7 @@ export const useDigestStore = create<DigestState>((set, get) => {
 
     const nextTopics = [...currentTopics, newTopic];
     saveCustomTopics(nextTopics);
+    rememberBuiltinSelection(nextTopics);
     set({ topics: nextTopics });
     return true;
   },
@@ -315,6 +351,7 @@ export const useDigestStore = create<DigestState>((set, get) => {
     }
 
     saveCustomTopics(nextTopics);
+    rememberBuiltinSelection(nextTopics);
     set({ topics: nextTopics });
   },
 
@@ -337,6 +374,10 @@ export const useDigestStore = create<DigestState>((set, get) => {
       writeLayout(browserLocal(), layout);
     }
     set({ layout });
+  },
+  setTheme: (theme) => {
+    savePreferences({ theme });
+    applyDocumentTheme(theme);
   },
   applyPageCache: (cache, source) => {
     writeDigestCache(browserSession(), cache);
@@ -386,11 +427,21 @@ export const useDigestStore = create<DigestState>((set, get) => {
   replaceAccountShelf: (shelf) => {
     shelfMode = 'remote';
     const voice = get().audioVoiceURI;
+    const topics = topicsFromShelf(shelf.customTopics, shelf.preferences.activeBuiltinIds);
+    const stored = readPreferences(browserLocal());
+    writePreferences(browserLocal(), {
+      ...stored,
+      theme: shelf.preferences.theme,
+      activeBuiltinIds: shelf.preferences.activeBuiltinIds,
+      audioVoiceURI: voice,
+    });
+    applyDocumentTheme(shelf.preferences.theme);
     set({
       accountMode: 'remote',
-      topics: [...DEFAULT_TOPICS, ...shelf.customTopics],
+      topics,
       bookmarks: shelf.bookmarks,
       layout: shelf.layout,
+      theme: shelf.preferences.theme,
       previousUrls: shelf.previousUrls,
       windowDays: shelf.preferences.windowDays,
       language: shelf.preferences.language,

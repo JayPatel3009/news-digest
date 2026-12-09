@@ -1,5 +1,5 @@
 import type { AccountShelf } from '../utils/accountShelf';
-import { mergeImportedShelf, parseAccountShelf } from '../utils/accountShelf';
+import { emptyShelf, mergeImportedShelf, parseAccountShelf } from '../utils/accountShelf';
 import type { JsonResult } from './digestApi';
 import {
   ACCOUNT_RATE_LIMIT_MESSAGE,
@@ -83,7 +83,7 @@ export async function handleShelfHttp(
     return { status: 401, body: { message: ACCOUNT_REQUIRED_MESSAGE } };
   }
   if (method === 'GET') {
-    const shelf = (await store.read(userId)) ?? emptyImportedFalse();
+    const shelf = (await store.read(userId)) ?? emptyShelf();
     return { status: 200, body: shelf };
   }
   if (method === 'PUT') {
@@ -104,22 +104,4 @@ export async function handleShelfHttp(
     return { status: 200, body: shelf };
   }
   return { status: 405, body: { message: 'Method not allowed' } };
-}
-
-function emptyImportedFalse(): AccountShelf {
-  return {
-    preferences: {
-      windowDays: 7,
-      language: 'en',
-      country: 'any',
-      mutedSources: [],
-      audioRate: 1,
-      audioScope: 'top5',
-    },
-    customTopics: [],
-    bookmarks: [],
-    layout: 'classic',
-    previousUrls: [],
-    importedLocal: false,
-  };
 }

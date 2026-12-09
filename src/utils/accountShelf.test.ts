@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeImportedShelf, parseAccountShelf, parseBookmarks, readLocalShelf } from './accountShelf';
+import { mergeImportedShelf, parseAccountShelf, parseBookmarks, readLocalShelf, shelfFromState } from './accountShelf';
 import type { Article } from '../domain/index';
 
 const article = (id: string): Article => ({
@@ -58,5 +58,42 @@ describe('accountShelf', () => {
   it('rejects a shelf that is not an object', () => {
     expect(parseAccountShelf([])).toBeNull();
     expect(parseAccountShelf(null)).toBeNull();
+  });
+
+  it('keeps theme and built-in topics, and fills them in when an older shelf omits them', () => {
+    const saved = parseAccountShelf({
+      preferences: { theme: 'system', activeBuiltinIds: ['environment', 'made-up'] },
+    });
+    expect(saved?.preferences.theme).toBe('system');
+    expect(saved?.preferences.activeBuiltinIds).toEqual(['environment']);
+
+    const older = parseAccountShelf({ preferences: { windowDays: 3 } });
+    expect(older?.preferences.theme).toBe('light');
+    expect(older?.preferences.activeBuiltinIds).toEqual(['tech', 'ai']);
+    expect(older?.preferences.windowDays).toBe(3);
+  });
+
+  it('stores the selected built-in topics beside the theme', () => {
+    const shelf = shelfFromState({
+      topics: [
+        { id: 'tech', label: 'Technology', query: 'technology', isActive: false },
+        { id: 'finance', label: 'Finance', query: 'finance', isActive: true },
+        { id: 'custom-1', label: 'Robotics', query: 'robotics', isActive: true, isCustom: true },
+      ],
+      bookmarks: [],
+      layout: 'newsprint',
+      previousUrls: [],
+      windowDays: 1,
+      language: 'en',
+      country: 'any',
+      mutedSources: [],
+      audioRate: 1,
+      audioScope: 'top5',
+      theme: 'dark',
+    });
+    expect(shelf.preferences.theme).toBe('dark');
+    expect(shelf.preferences.activeBuiltinIds).toEqual(['finance']);
+    expect(shelf.customTopics.map((topic) => topic.label)).toEqual(['Robotics']);
+    expect(shelf.layout).toBe('newsprint');
   });
 });

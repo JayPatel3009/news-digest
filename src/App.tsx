@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { useDigest } from './hooks/useDigest';
 import { useDigestStore } from './store/digestStore';
@@ -17,23 +18,48 @@ import { GEMINI_MODEL_LABEL } from './utils/geminiModel';
 import { packNewsprintColumns, storyWeight } from './utils/packNewsprintColumns';
 import { presentDigest } from './utils/presentStories';
 import { AccountBar } from './components/AccountBar/AccountBar';
+import { ProfilePage } from './components/ProfilePage/ProfilePage';
 import { AuthGate } from './components/AuthGate/AuthGate';
 import { Button } from './components/Button/Button';
 import { Spinner } from './components/Spinner/Spinner';
 import { useAccountSync } from './hooks/useAccountSync';
 import { authClient } from './auth-client';
+import { applyDocumentTheme } from './utils/applyTheme';
+
+/**
+ * Keeps the document theme in step with the account, including the system setting.
+ */
+function ThemeRoot() {
+  useAccountSync();
+  const theme = useDigestStore((state) => state.theme);
+  useEffect(() => {
+    applyDocumentTheme(theme);
+    if (theme !== 'system' || typeof window.matchMedia !== 'function') {
+      return;
+    }
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => applyDocumentTheme('system');
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, [theme]);
+  return null;
+}
 
 /**
  * Sends the reader to sign-in, sign-up, or the briefing.
  */
 function App() {
   return (
-    <Routes>
-      <Route path="/" element={<HomeRoute />} />
-      <Route path="/sign-in" element={<AuthRoute mode="sign-in" />} />
-      <Route path="/sign-up" element={<AuthRoute mode="sign-up" />} />
-      <Route path="*" element={<FallbackRoute />} />
-    </Routes>
+    <>
+      <ThemeRoot />
+      <Routes>
+        <Route path="/" element={<HomeRoute />} />
+        <Route path="/sign-in" element={<AuthRoute mode="sign-in" />} />
+        <Route path="/sign-up" element={<AuthRoute mode="sign-up" />} />
+        <Route path="/user-profile" element={<ProfileRoute />} />
+        <Route path="*" element={<FallbackRoute />} />
+      </Routes>
+    </>
   );
 }
 
@@ -66,6 +92,20 @@ function AuthRoute({ mode }: { mode: 'sign-in' | 'sign-up' }) {
 }
 
 /**
+ * Profile page. Signed-out readers go to the sign-in page.
+ */
+function ProfileRoute() {
+  const { data, isPending } = authClient.useSession();
+  if (isPending) {
+    return <SessionPending />;
+  }
+  if (!data?.user) {
+    return <Navigate to="/sign-in" replace />;
+  }
+  return <ProfilePage />;
+}
+
+/**
  * Unknown addresses follow the same rule as the home page.
  */
 function FallbackRoute() {
@@ -81,7 +121,7 @@ function FallbackRoute() {
  */
 function SessionPending() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#fafaf9]" role="status">
+    <div className="flex min-h-screen items-center justify-center bg-paper" role="status">
       <div className="flex flex-col items-center gap-4">
         <Spinner />
         <p className="text-[11px] font-bold uppercase tracking-[0.25em] text-gray-400">
@@ -97,7 +137,6 @@ function SessionPending() {
  * Layout: Header -> TopicSelector -> Status -> DigestContent | EmptyState
  */
 function DigestApp() {
-  useAccountSync();
   const { digest, status, error, generate, openPage, pageNotice, currentPage, isLastPage } = useDigest();
   const { bookmarks, showBookmarksOnly, setShowBookmarksOnly, layout, briefingSearch, mutedSources } = useDigestStore();
 
@@ -110,7 +149,7 @@ function DigestApp() {
   });
 
   return (
-    <div className="min-h-screen bg-[#fafaf9] selection:bg-amber-100">
+    <div className="min-h-screen bg-paper selection:bg-amber-100">
       <a
         href="#briefing"
         className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:bg-white focus:px-4 focus:py-2"

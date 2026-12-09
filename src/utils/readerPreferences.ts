@@ -1,4 +1,5 @@
 import type { AudioScope, BriefingCountry, BriefingLanguage, SearchWindowDays } from '../domain/index';
+import { defaultActiveBuiltinIds, sanitizeBuiltinIds } from './builtinTopics';
 
 /** localStorage key for window, language, sources, and audio choices. */
 export const PREFERENCES_KEY = 'reader_preferences';
@@ -21,6 +22,9 @@ export const MAX_CUSTOM_TOPICS = 20;
 /** How many bookmarks can be stored. */
 export const MAX_BOOKMARKS = 100;
 
+/** Light, dark, or the operating system setting. */
+export type ThemeChoice = 'light' | 'dark' | 'system';
+
 /**
  * Choices that stay on this browser.
  */
@@ -39,6 +43,10 @@ export interface ReaderPreferences {
   audioVoiceURI: string;
   /** Whether audio reads five stories or the whole page. */
   audioScope: AudioScope;
+  /** Page appearance. */
+  theme: ThemeChoice;
+  /** Built-in topics that are selected. Absent storage uses Technology and AI. */
+  activeBuiltinIds: string[];
 }
 
 /**
@@ -55,6 +63,8 @@ export function defaultPreferences(): ReaderPreferences {
     audioRate: 1,
     audioVoiceURI: '',
     audioScope: 'top5',
+    theme: 'light',
+    activeBuiltinIds: defaultActiveBuiltinIds(),
   };
 }
 
@@ -87,6 +97,10 @@ export function readPreferences(storage: Pick<Storage, 'getItem'> | undefined): 
       audioRate: AUDIO_RATES.find((rate) => rate === record.audioRate) ?? defaults.audioRate,
       audioVoiceURI: typeof record.audioVoiceURI === 'string' ? record.audioVoiceURI.slice(0, 200) : '',
       audioScope: record.audioScope === 'full' ? 'full' : 'top5',
+      theme: isTheme(record.theme) ? record.theme : defaults.theme,
+      activeBuiltinIds: 'activeBuiltinIds' in record
+        ? sanitizeBuiltinIds(record.activeBuiltinIds)
+        : defaults.activeBuiltinIds,
     };
   } catch {
     return defaults;
@@ -219,4 +233,25 @@ function isLanguage(value: unknown): value is BriefingLanguage {
 function isCountry(value: unknown): value is BriefingCountry {
   return value === 'any' || value === 'us' || value === 'gb' || value === 'au'
     || value === 'nz' || value === 'ca' || value === 'in';
+}
+
+function isTheme(value: unknown): value is ThemeChoice {
+  return value === 'light' || value === 'dark' || value === 'system';
+}
+
+/**
+ * Light or dark after resolving the system setting.
+ *
+ * @param theme - The stored choice.
+ * @param prefersDark - Whether the operating system is in dark mode.
+ * @returns The theme the page should paint.
+ */
+export function resolveTheme(theme: ThemeChoice, prefersDark: boolean): 'light' | 'dark' {
+  if (theme === 'dark') {
+    return 'dark';
+  }
+  if (theme === 'system') {
+    return prefersDark ? 'dark' : 'light';
+  }
+  return 'light';
 }

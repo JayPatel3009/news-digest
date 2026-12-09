@@ -31,6 +31,9 @@ export const AUTH_SIGNUP_RATE_LIMIT = 5;
 /** Sign-in attempts allowed per client per minute. */
 export const AUTH_SIGNIN_RATE_LIMIT = 10;
 
+/** Password changes and account deletions allowed per client per minute. */
+export const AUTH_PASSWORD_RATE_LIMIT = 5;
+
 /** Shelf reads and writes allowed per client per minute. */
 export const SHELF_RATE_LIMIT = 60;
 
