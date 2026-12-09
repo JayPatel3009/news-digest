@@ -7,7 +7,8 @@ import { cleanDisplayName, passwordLengthMessage } from '../../utils/accountProf
 import { ACCOUNT_RATE_LIMIT_MESSAGE, ACCOUNT_UNAVAILABLE_MESSAGE } from '../../utils/userFacingError';
 import type { ThemeChoice } from '../../utils/readerPreferences';
 import { Button } from '../Button/Button';
-import { briefingChoiceClass, LayoutToggle } from '../LayoutToggle/LayoutToggle';
+import { briefingChoiceClass } from '../LayoutToggle/briefingChoiceClass';
+import { LayoutToggle } from '../LayoutToggle/LayoutToggle';
 
 interface AccountPanelProps {
   /** Email on the signed-in session. It cannot be edited here. */
