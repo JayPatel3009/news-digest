@@ -38,9 +38,10 @@ This project was built in a single afternoon as a live demo for a presentation o
 
 ## ✨ Features
 
-- **Built-in topics** — Technology, AI, Finance, Science, Health, Space, Climate, Politics, Culture, and Design. Click a chip to turn it on or off. At least one topic stays selected, so the last active chip cannot be turned off
-- **Sign in** — opening the app goes to `/sign-in`. **Create account** is at `/sign-up`. The briefing at `/` stays closed until the session cookie is valid. A visit to any other address follows the same rule. Refreshing `/sign-in` or `/sign-up` still loads the app
-- **Account shelf** — custom topics, saved stories, layout, time window, language, country, hidden publishers, audio speed, audio scope, and the previous page-1 URLs are saved to the account and come back on another browser. The speech voice stays on this computer, because that voice may not exist elsewhere. The first successful sign-in copies this browser's older local shelf once
+- **Built-in topics** — Technology, AI, Finance, Science, Health, Space, Climate, Politics, Culture, and Design. Click a chip to turn it on or off. At least one topic stays selected, so the last active chip cannot be turned off. Which of these ten are on is saved on the account and comes back at the next sign-in
+- **Sign in** — opening the app goes to `/sign-in`. **Create account** is at `/sign-up`. The briefing at `/` and the profile at `/user-profile` stay closed until the session cookie is valid. A visit to any other address follows the same rule. Refreshing `/sign-in`, `/sign-up`, or `/user-profile` still loads the app
+- **Profile** — the **Profile** link at the top of the briefing opens `/user-profile`. The page keeps the same newspaper frame and grows with the screen: one column on a phone, wider fields on a tablet, and two columns on a wide screen. **Back to briefing** returns to `/`
+- **Account shelf** — which built-in topics are on, custom topics, saved stories, layout, appearance, time window, language, country, hidden publishers, audio speed, audio scope, and the previous page-1 URLs are saved to the account and come back on another browser. The speech voice stays on this computer, because that voice may not exist elsewhere. The first successful sign-in copies this browser's older local shelf once
 - **Add Topic** — under **Your Focus**, click **+ Add Topic**, type a subject such as Robotics or Crypto, and press **Add**. The new chip is selected immediately. The next compile searches Currents for that label. Click the ✕ on a custom chip to remove it. Built-in topics cannot be deleted. You can keep up to 20 custom topics, each up to 80 characters
 - **Time window** — **Today**, **3 days**, or **7 days**. The choice applies the next time you compile, and it is saved on the account
 - **Language and country** — English, Spanish, French, German, Hindi, Portuguese, Japanese, or Chinese, and an optional country (United States, United Kingdom, Australia, New Zealand, Canada, India, or any country). These also apply on the next compile
@@ -56,12 +57,12 @@ This project was built in a single afternoon as a live demo for a presentation o
 - **Audio briefing** — **Listen to Brief** reads the summary through the browser's Web Speech API. Switch between **Top 5** and **Full page**, pick **1x**, **1.25x**, or **1.5x**, and choose a voice the browser offers. Pause, resume, and stop are on the same control
 - **Copy, share, email, and print** — **Copy Brief** puts Markdown on the clipboard, **Share** opens the browser share sheet, **Email** copies a plain-text version, and **Print** uses the browser print dialog with the controls hidden
 - **Layouts** — **Classic** is the stacked list. **Newsprint** is the wider newspaper layout. The choice is saved on the account
-- **Shared actions** — Sign in, Create account, Sign out, Compile My Digest, Refresh Briefing, and Previous/Next use one pill button. The fill is gray, the hover is amber, and the cursor is a pointer. A busy action shows the amber spinner and ignores another click
+- **Shared actions** — Sign in, Create account, Profile, Sign out, Compile My Digest, Refresh Briefing, and Previous/Next use one pill button. The fill is gray, the hover is amber, and the cursor is a pointer. A busy action shows the amber spinner and ignores another click
 - **Pages** — **Previous** and **Next** move through up to five pages. A page you already opened in this tab is reused from the session cache
 - **Refresh** — **Refresh Briefing** compiles again for the topics, window, language, and country you have selected
 - **Session caching** — the last generated digest is persisted to `sessionStorage`, so a page refresh restores the briefing without calling the APIs again
-- **Loading and error states** — a status banner covers fetching, summarising, and failures. A busy Gemini response says the AI is busy and is not retried in a loop. An error boundary catches a render crash
-- **Accounts** — email and password, with the session kept in an HttpOnly cookie. Passwords are at least 8 characters. There is no email verification and no password-reset mail. API keys stay on the server and are never stored on the account
+- **Loading and error states** — a status banner covers fetching, summarising, and failures. The loading sentence stays dark on the cream bar in both light and dark mode. A busy Gemini response says the AI is busy and is not retried in a loop. An error boundary catches a render crash
+- **Accounts** — email and password, with the session kept in an HttpOnly cookie. Passwords are at least 8 characters. On **Profile** you can change the display name, switch **Light**, **Dark**, or **Match system**, change the password with the current one, or delete the account. Deleting the account also deletes the saved shelf. There is no email verification and no password-reset mail. API keys stay on the server and are never stored on the account
 - **One local process** — `npm run dev` or `npm run preview` runs the UI and the API routes together. Production uses the same handlers as Vercel functions
 
 ---
@@ -76,7 +77,7 @@ This project was built in a single afternoon as a live demo for a presentation o
 | Styling | Tailwind CSS v4 | `@tailwindcss/vite` plugin — no config file needed |
 | AI | Google Generative AI SDK | Model: `gemini-2.5-flash-lite`, called on the server |
 | News data | Currents | Free tier — 250 req/day, production use allowed with attribution |
-| Routing | React Router | `/` is the briefing. `/sign-in` and `/sign-up` are the account pages |
+| Routing | React Router | `/` is the briefing. `/sign-in` and `/sign-up` are the account pages. `/user-profile` holds the reader preferences |
 | Auth | Better Auth | Email and password. The session is an HttpOnly cookie |
 | Database | Neon Postgres | Accounts and the saved shelf. Connected through the Vercel Marketplace free plan |
 | State | Zustand | Digest, topics, and the account shelf while you are signed in |
@@ -151,7 +152,7 @@ npm run dev
 
 Open [http://127.0.0.1:5173](http://127.0.0.1:5173) in your browser. The address moves to `/sign-in`. Create an account at `/sign-up`, or sign in. The password needs at least 8 characters.
 
-After sign-in you land on `/`. Select one or more topics. To follow something that is not in the built-in list, click **+ Add Topic**, type the subject, and press **Add**. Then click **Compile My Digest**. Sign out from the control at the top of the briefing. While sign-in, sign-up, or sign-out is working, the button shows the amber spinner.
+After sign-in you land on `/`. Select one or more topics. To follow something that is not in the built-in list, click **+ Add Topic**, type the subject, and press **Add**. Then click **Compile My Digest**. **Profile** at the top opens `/user-profile`, where you can change your name, appearance, topics, and password, or sign out. While sign-in, sign-up, a profile save, or sign-out is working, the button shows the amber spinner.
 
 ---
 
@@ -221,7 +222,7 @@ Articles start in **relevance score** order, highest first. Currents supplies a 
 
 **API keys stay on the server** — the browser calls `/api/news`, `/api/summarise`, `/api/deep-dive`, `/api/shelf`, and `/api/auth`. Locally, `vite-api-plugin.ts` handles those routes during `npm run dev` and `npm run preview`. In production, Vercel runs the same handlers from `server/routes/` as functions. See [ADR-008](./DECISIONS.md) and [ADR-010](./DECISIONS.md).
 
-**The shelf follows the account** — bookmarks, custom topics, layout, and reader choices are one row in Postgres, scoped to the signed-in user. The open briefing stays in `sessionStorage`. The speech voice stays in `localStorage`.
+**The shelf follows the account** — bookmarks, the selected built-in topics, custom topics, layout, appearance, and the other reader choices are one row in Postgres, scoped to the signed-in user. The open briefing stays in `sessionStorage`. The speech voice stays in `localStorage`. Appearance is **Light**, **Dark**, or **Match system**.
 
 **Domain types first** — `src/domain/index.ts` was the first file written. All adapters, hooks, and components import from it. TypeScript enforces correctness across every layer — four agent mistakes were caught at compile time rather than runtime because of this.
 
@@ -278,7 +279,9 @@ news-digest/
     │
     ├── components/
     │   ├── AuthGate/               # /sign-in and /sign-up
-    │   ├── AccountBar/             # Signed-in email and Sign out
+    │   ├── AccountBar/             # Signed-in email and the Profile link
+    │   ├── ProfilePage/            # /user-profile
+    │   ├── AccountPanel/           # Name, appearance, topics, password, and sign out
     │   ├── Button/                 # Shared pill button and busy spinner
     │   ├── Spinner/                # Amber loading mark
     │   ├── TopicSelector/          # Built-in chips and the + Add Topic control
@@ -304,8 +307,11 @@ news-digest/
     │   ├── exportBriefing.ts       # Markdown, plain-text email, and share
     │   ├── mapCurrentsNews.ts      # Maps Currents search results to Article fields
     │   ├── presentStories.ts       # Search, source cap, local ranking, story clusters
-    │   ├── readerPreferences.ts    # Window, language, sources, audio, previous URLs
-    │   └── accountShelf.ts         # Account shelf shape and the one-time local copy
+    │   ├── readerPreferences.ts    # Window, language, theme, topics, audio, previous URLs
+    │   ├── builtinTopics.ts        # Built-in topic catalogue and the saved selection
+    │   ├── applyTheme.ts           # Paints light, dark, or the system setting
+    │   ├── accountProfile.ts       # Display name and password length checks
+    │   ├── accountShelf.ts         # Account shelf shape and the one-time local copy
     │   ├── geminiModel.ts          # Pinned model name and outbound timeouts
     │   └── relevanceScore.ts       # Clamps a model score to 0–100
     │
@@ -356,7 +362,7 @@ Each session was followed by a commit tagged `[gemini-cli]`. The full prompt use
 
 `CURRENTS_API_KEY` and `GEMINI_API_KEY` are read by the server. They are not bundled into client JavaScript. Names that start with `VITE_` are ignored, because Vite can inline any `VITE_` value that client code references.
 
-A static host that only serves `dist/` has no `/api` routes. Use `npm run preview`, or deploy to Vercel with the bundled files in `api/` so `/api/news`, `/api/summarise`, `/api/deep-dive`, `/api/health`, `/api/shelf`, and `/api/auth` are served with the UI. The live deployment is [compilednews.vercel.app](https://compilednews.vercel.app). `/sign-in` and `/sign-up` need the rewrite in `vercel.json`, or a refresh of those addresses will 404.
+A static host that only serves `dist/` has no `/api` routes. Use `npm run preview`, or deploy to Vercel with the bundled files in `api/` so `/api/news`, `/api/summarise`, `/api/deep-dive`, `/api/health`, `/api/shelf`, and `/api/auth` are served with the UI. The live deployment is [compilednews.vercel.app](https://compilednews.vercel.app). `/sign-in`, `/sign-up`, and `/user-profile` need the rewrite in `vercel.json`, or a refresh of those addresses will 404.
 
 `GET /api/health` returns `{ "status": "ok" }` when both keys are present and `{ "status": "not_configured" }` when they are not. It does not call Currents or Gemini, and it does not name the missing key.
 
@@ -396,9 +402,11 @@ The Gemini API free tier is not uniformly available in all regions. If you recei
 
 The open briefing is stored in `sessionStorage` and clears when the tab closes. After sign-in, the account keeps:
 
+- which built-in topics are selected
 - custom topics from **+ Add Topic**
 - saved stories
 - the Classic or Newsprint layout
+- appearance: **Light**, **Dark**, or **Match system**
 - the time window, language, country, and hidden publishers
 - audio speed and Top 5 or Full page
 - the URLs from the previous page-1 briefing, used for the **New** marker
@@ -409,7 +417,7 @@ Changing the window, language, or country does not reload the briefing by itself
 
 ### Accounts
 
-Sign-in and sign-up need `DATABASE_URL` and `BETTER_AUTH_SECRET`, and `npm run migrate` must have created the tables. The session cookie is HttpOnly and stays on this site. Email addresses are not verified, and there is no mailed password reset. Sign-up, sign-in, and shelf saves are limited per minute on the server.
+Sign-in and sign-up need `DATABASE_URL` and `BETTER_AUTH_SECRET`, and `npm run migrate` must have created the tables. The session cookie is HttpOnly and stays on this site. Email addresses are not verified, and there is no mailed password reset. A password change on **Profile** needs the current password. Deleting the account asks for that password again and removes the shelf with the user. Sign-up, sign-in, password changes, account deletion, and shelf saves are limited per minute on the server.
 
 ---
 
